@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мировое господство</title>
+<meta name="description" content="Стратегия в реальном времени для Windows: выбери страну из 175 и захвати весь мир. Ночная карта с огнями городов, фронты, экономика, дипломатия. Скачать бесплатно.">
+<meta property="og:title" content="Мировое господство">
+<meta property="og:description" content="Выбери страну — и захвати весь мир. Бесплатная стратегия для Windows.">
+<meta property="og:image" content="img/night.jpg">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Штабная карта ночью: тёмно-синий фон с сеткой меридианов, золото — как в игре, оранжевый — только у кнопки скачать (линия фронта). */
+:root {
+  --bg: #070b11;
+  --bg2: #0d1520;
+  --panel: #111b27;
+  --line: #22303f;
+  --text: #e9ecf1;
+  --muted: #94a0b0;
+  --gold: #f5c542;
+  --front: #ff7a45;
+  --front-glow: rgba(255, 92, 44, 0.45);
+  --display: "Russo One", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  --body: "Golos Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { animation: none !important; transition: none !important; } }
+body {
+  margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--body);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 70% 0%, rgba(245, 197, 66, 0.07), transparent 60%),
+    linear-gradient(rgba(120, 165, 210, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 165, 210, 0.045) 1px, transparent 1px);
+  background-size: auto, 64px 64px, 64px 64px;
+}
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--gold); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.label { font: 700 12px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; text-wrap: balance; margin: 0; }
+h2 { font-size: clamp(26px, 3.4vw, 38px); letter-spacing: 0.02em; text-transform: uppercase; }
+p { margin: 0; }
+
+/* шапка */
+.top { padding-block: 18px; }
+.top .wrap { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font: 15px/1 var(--display); letter-spacing: 0.06em; text-transform: uppercase; }
+.brand img { width: 34px; height: 34px; }
+.top nav { margin-left: auto; display: flex; gap: 22px; flex-wrap: wrap; }
+.top nav a { color: var(--muted); text-decoration: none; font-weight: 500; font-size: 15px; }
+.top nav a:hover { color: var(--text); }
+
+/* главный экран */
+.hero { padding-block: 40px 64px; }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; }
+.hero h1 { font-size: clamp(36px, 4.4vw, 58px); line-height: 0.95; text-transform: uppercase; letter-spacing: 0.01em; margin-top: 14px; }
+.hero h1 span { display: block; color: var(--gold); }
+.lead { margin-top: 20px; font-size: 19px; color: #c9d1dc; max-width: 32em; }
+.cta { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn-dl {
+  display: inline-flex; align-items: center; gap: 14px; padding: 16px 26px 16px 20px; border-radius: 12px; text-decoration: none;
+  background: linear-gradient(180deg, #ff8d5a, #e2542c); color: #1a0903; font: 20px/1 var(--display); letter-spacing: 0.03em;
+  box-shadow: 0 0 0 1px rgba(255, 180, 140, 0.6) inset, 0 10px 40px var(--front-glow), 0 0 80px rgba(255, 92, 44, 0.25);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.btn-dl:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(255, 200, 160, 0.8) inset, 0 14px 48px var(--front-glow), 0 0 100px rgba(255, 92, 44, 0.35); }
+.btn-dl svg { width: 28px; height: 28px; flex: none; }
+.btn-dl small { display: block; font: 600 12px/1.3 var(--mono); letter-spacing: 0.02em; color: rgba(26, 9, 3, 0.75); margin-top: 5px; }
+.btn-2 { display: inline-flex; align-items: center; gap: 8px; padding: 14px 20px; border-radius: 12px; text-decoration: none; color: var(--text); font-weight: 600; border: 1px solid var(--line); background: rgba(17, 27, 39, 0.7); }
+.btn-2:hover { border-color: var(--gold); }
+.meta { margin-top: 16px; font: 500 13px/1.5 var(--mono); color: var(--muted); }
+.shot-main { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid #2c3b4c; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(245, 197, 66, 0.12); }
+.shot-main::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.45); pointer-events: none; }
+
+/* цифры игры — как сводка штаба */
+.facts { border-block: 1px solid var(--line); background: rgba(13, 21, 32, 0.8); }
+.facts .wrap { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.fact { padding-block: 22px; padding-inline: 16px; border-left: 1px solid var(--line); }
+.fact:first-child { border-left: 0; padding-left: 0; }
+.fact b { display: block; font: 30px/1.1 var(--display); color: var(--text); font-variant-numeric: tabular-nums; }
+.fact span { font-size: 14px; color: var(--muted); }
+
+section { padding-block: 80px; }
+.sec-head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+.sec-head p { color: var(--muted); max-width: 40em; }
+
+/* галерея */
+.gallery { position: relative; }
+.strip { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; padding-bottom: 14px; scrollbar-width: thin; scrollbar-color: #2c3b4c transparent; }
+.strip figure { flex: 0 0 min(820px, 86%); margin: 0; scroll-snap-align: start; min-width: 0; }
+.strip img { border-radius: 12px; border: 1px solid #263445; aspect-ratio: 16 / 9; width: 100%; object-fit: cover; background: var(--bg2); }
+.strip figcaption { margin-top: 10px; color: var(--muted); font-size: 15px; }
+.strip figcaption b { color: var(--text); font-weight: 600; }
+.g-nav { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.g-nav button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 20px; cursor: pointer; }
+.g-nav button:hover { border-color: var(--gold); color: var(--gold); }
+
+/* возможности */
+.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.feat { background: var(--bg2); padding: 26px 24px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.feat h3 { font-size: 19px; letter-spacing: 0.02em; }
+.feat h3 i { font-style: normal; color: var(--gold); margin-right: 8px; font-family: var(--mono); font-size: 13px; vertical-align: 3px; }
+.feat p { color: #b9c2ce; font-size: 15px; }
+
+/* установка */
+.install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.steps li::before { content: counter(s); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 20px/1 var(--display); color: var(--bg); background: var(--gold); }
+.steps b { display: block; margin-bottom: 2px; }
+.steps p { color: #b9c2ce; font-size: 15px; }
+.warn { display: inline-block; margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: #0a3d6b; color: #dbe9f7; font: 600 13px/1.4 var(--body); }
+.req { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; }
+.req h3 { font-size: 18px; margin-bottom: 12px; }
+.req dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; font-size: 15px; }
+.req dt { color: var(--muted); }
+.req dd { margin: 0; }
+.keys { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--muted); align-items: center; }
+kbd { font: 700 12px/1 var(--mono); padding: 5px 7px; border-radius: 5px; border: 1px solid #3a4a5c; border-bottom-width: 2px; color: var(--text); background: #16212e; }
+
+/* финальный призыв */
+.final { text-align: center; padding-block: 90px; background: radial-gradient(ellipse 50% 70% at 50% 100%, rgba(255, 92, 44, 0.14), transparent 70%); border-top: 1px solid var(--line); }
+.final h2 { margin-bottom: 26px; }
+.final .cta { justify-content: center; }
+footer { padding-block: 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+@media (max-width: 900px) {
+  .hero .wrap { grid-template-columns: 1fr; gap: 32px; }
+  .facts .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fact, .fact:first-child { border-left: 0; padding-left: 0; }
+  .features { grid-template-columns: 1fr; }
+  .install { grid-template-columns: 1fr; }
+  .top nav { display: none; }
+  section { padding-block: 56px; }
+}
+@media (min-width: 901px) and (max-width: 1100px) { .features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.png" alt="" width="34" height="34">Мировое господство</a>
+    <nav aria-label="Разделы">
+      <a href="#shots">Скриншоты</a>
+      <a href="#features">Что в игре</a>
+      <a href="#install">Установка</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <div class="label">Стратегия · Windows · бесплатно</div>
+        <h1>Мировое <span>господство</span></h1>
+        <p class="lead">Выбери страну из 175 и захвати весь мир. Строй экономику, заключай союзы, закрашивай вражескую землю — и смотри, как фронт ползёт по ночной карте.</p>
+        <div class="cta">
+          <a class="btn-dl" href="MirovoeGospodstvo.exe" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM4 19h16v2H4z"/></svg>
+            <span>Скачать для Windows<small><span data-auto="exe">MirovoeGospodstvo.exe · 6,6 МБ</span></small></span>
+          </a>
+          <a class="btn-2" href="play.html">▶ Играть в браузере</a>
+        </div>
+        <p class="meta">Версия <span data-auto="version">0.9</span> · Windows 10 и 11 · без установки, просто запусти</p>
+      </div>
+      <div class="shot-main"><img src="img/night.jpg" alt="Ночная карта Европы: Украина воюет с Россией, линия фронта светится оранжевым, видны огни городов" width="1600" height="900"></div>
+    </div>
+  </div>
+
+  <div class="facts" aria-label="Игра в цифрах">
+    <div class="wrap">
+      <div class="fact"><b>175</b><span>стран на карте мира</span></div>
+      <div class="fact"><b>1 250</b><span>городов с огнями</span></div>
+      <div class="fact"><b>18</b><span>государств, которые можно собрать</span></div>
+      <div class="fact"><b>16</b><span>технологий для армии и экономики</span></div>
+      <div class="fact"><b>3</b><span>уровня сложности</span></div>
+    </div>
+  </div>
+
+  <section id="shots">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="label">Скриншоты</div>
+        <h2>Как выглядит война</h2>
+      </div>
+      <div class="gallery">
+        <div class="strip" id="strip" tabindex="0" aria-label="Скриншоты игры, листаются стрелками">
+          <figure><img src="img/night.jpg" alt="" loading="lazy" width="1600" height="900"><figcaption><b>Ночная карта.</b> Тёмные страны, тысячи огней городов, враги — бордовые, фронт светится.</figcaption></figure>
+          <figure><img src="img/world.jpg" alt="" loading="lazy" width="1600" height="900"><figcaption><b>Весь мир.</b> Все войны видно сразу: чужие фронты тусклее, твои — ярче.</figcaption></figure>
+          <figure><img src="img/alert.jpg" alt="" loading="lazy" width="1600" height="900"><figcaption><b>На вас напали!</b> Игра встаёт на паузу и показывает, кто напал и сколько у него войск у границы.</figcaption></figure>
+          <figure><img src="img/annex.jpg" alt="" loading="lazy" width="1600" height="900"><figcaption><b>Присоединение кистью.</b> Закрась занятые земли — видно цену, население, недовольство и риск бунтов.</figcaption></figure>
+          <figure><img src="img/resources.jpg" alt="" loading="lazy" width="1600" height="900"><figcaption><b>Ресурсы.</b> Месторождения, заводы и торговые пути прямо на карте.</figcaption></figure>
+          <figure><img src="img/army.jpg" alt="" loading="lazy" width="1600" height="900"><figcaption><b>Армия.</b> Танки, артиллерия, авиация, флот, генералы и приказы: «На рубеж», «Атака», «Высадка».</figcaption></figure>
+          <figure><img src="img/flag.jpg" alt="" loading="lazy" width="1600" height="900"><figcaption><b>Свой флаг.</b> Узор, цвета и символ — флаг будет на карте и у твоих войск.</figcaption></figure>
+          <figure><img src="img/lobby.jpg" alt="" loading="lazy" width="1600" height="900"><figcaption><b>Главное меню.</b> Игра сохраняется сама — продолжишь с того же места.</figcaption></figure>
+        </div>
+        <div class="g-nav"><button type="button" id="gPrev" aria-label="Предыдущий скриншот">←</button><button type="button" id="gNext" aria-label="Следующий скриншот">→</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="label">Что в игре</div>
+        <h2>От одной страны до всего мира</h2>
+        <p>Время идёт само: пауза пробелом, скорость до 5 дней в секунду. Каждое решение — твоё.</p>
+      </div>
+      <div class="features">
+        <div class="feat"><h3><i>⚔</i>Фронт, а не клетки</h3><p>Закрась кусок вражеской земли мышкой или пальцем, нажми «Штурм» — и фронт поползёт внутрь. Бой идёт несколько дней и может выдохнуться.</p></div>
+        <div class="feat"><h3><i>🎯</i>Армия и приказы</h3><p>Пехота, танки, артиллерия, авиация, флот и генералы. Приказы «На рубеж» и «Высадка», стойка «Наступление» или «Оборона».</p></div>
+        <div class="feat"><h3><i>🏭</i>Экономика</h3><p>Заводы, свои города, железо, уголь, нефть, каучук и сталь. Рынок с ценами и торговые пути с другими странами.</p></div>
+        <div class="feat"><h3><i>🤝</i>Дипломатия</h3><p>Союзы, пакты, подарки, ультиматумы и мир. Союзники вступают в твои войны, а разведка предупредит, если сосед готовит удар.</p></div>
+        <div class="feat"><h3><i>🏛</i>Новые государства</h3><p>Присоединяй захваченное, следи за недовольством и бунтами. Собери обе Кореи или всю Скандинавию — и провозгласи новую страну.</p></div>
+        <div class="feat"><h3><i>🕊</i>Под любой уровень</h3><p>На лёгкой сложности — год мира на старте и сильная оборона. На сложной — война может начаться в первый же день.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="label">Установка</div>
+        <h2>Три шага до войны</h2>
+      </div>
+      <div class="install">
+        <ol class="steps">
+          <li><div><b>Скачай MirovoeGospodstvo.exe</b><p>Один файл, примерно 7 МБ. Устанавливать ничего не нужно — положи куда удобно, например на рабочий стол.</p></div></li>
+          <li><div><b>Запусти двойным кликом</b><p>Игра новая и без цифровой подписи, поэтому Windows может показать синее окно. Нажми:</p><span class="warn">«Подробнее» → «Выполнить в любом случае»</span></div></li>
+          <li><div><b>Выбери страну и сложность</b><p>Новичкам — «Лёгкий» режим. Прогресс сохраняется сам при каждом изменении.</p></div></li>
+        </ol>
+        <div class="req">
+          <h3>Что нужно</h3>
+          <dl>
+            <dt>Система</dt><dd>Windows 10 или 11, 64-бит</dd>
+            <dt>Место</dt><dd>7 МБ</dd>
+            <dt>Интернет</dt><dd>не нужен</dd>
+            <dt>Движок</dt><dd>WebView2 — уже встроен в Windows 10 и 11. Если игра не открылась, поставь его с <a href="https://developer.microsoft.com/microsoft-edge/webview2/" target="_blank" rel="noopener">сайта Microsoft</a>.</dd>
+            <dt>Без Windows</dt><dd><a href="play.html">играй прямо в браузере</a> — на компьютере или телефоне</dd>
+          </dl>
+          <div class="keys"><kbd>Пробел</kbd> пауза <kbd>1</kbd>–<kbd>4</kbd> скорость <kbd>D</kbd> закрасить <kbd>A</kbd> армия <kbd>L</kbd> ночь/день <kbd>J</kbd> присоединить</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="final">
+    <div class="wrap">
+      <h2>Мир ждёт своего хозяина</h2>
+      <div class="cta">
+        <a class="btn-dl" href="MirovoeGospodstvo.exe" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4 3.6 3.6zM4 19h16v2H4z"/></svg>
+          <span>Скачать для Windows<small><span data-auto="exe">MirovoeGospodstvo.exe · 6,6 МБ</span></small></span>
+        </a>
+        <a class="btn-2" href="play.html">▶ Играть в браузере</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Мировое господство · версия <span data-auto="version">0.9</span></span>
+    <span>Карта — Natural Earth, флаги — flag-icons</span>
+  </div>
+</footer>
+
+<script>
+  // галерея: стрелки и клавиши ← →
+  const strip = document.getElementById('strip');
+  const step = dir => {
+    const figs = [...strip.children], x = strip.scrollLeft;
+    let i = figs.findIndex(f => f.offsetLeft - strip.offsetLeft >= x - 4);
+    if (i < 0) i = 0;
+    const t = figs[Math.max(0, Math.min(figs.length - 1, i + dir))];
+    strip.scrollTo({ left: t.offsetLeft - strip.offsetLeft, behavior: 'smooth' });
+  };
+  document.getElementById('gPrev').onclick = () => step(-1);
+  document.getElementById('gNext').onclick = () => step(1);
+  strip.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } });
+</script>
+</body>
+</html>
