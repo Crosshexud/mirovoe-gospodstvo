@@ -1013,7 +1013,7 @@ table.mk td.pr { display: table-cell; }
     <div class="tb-res">
       <button class="res click" id="ecoBtn" title="Экономика: казна, доход, заводы (E)"><i class="ri">💰</i><span class="rv"><b id="tbMoney"></b><small id="tbIncome"></small></span></button>
       <div class="res" title="Всего дивизий (вместе с теми, что в бою и в пути)"><i class="ri">🪖</i><span class="rv"><b id="tbTroops"></b><small>дивизий</small></span></div>
-      <button class="res click" id="armyBtn" title="Армия: танки, артиллерия, авиация, флот, генералы, приказы (A)"><i class="ri">🎖</i><span class="rv"><b class="arm">▰<em id="tbTk"></em>🎯<em id="tbArt"></em>✈<em id="tbAir"></em>⚓<em id="tbNavy"></em>🎖<em id="tbGen"></em></b><small id="tbArmyLbl">армия</small></span></button>
+      <button class="res click" id="armyBtn" title="Армия: танки, артиллерия, авиация, флот, генералы, приказы (Q)"><i class="ri">🎖</i><span class="rv"><b class="arm">▰<em id="tbTk"></em>🎯<em id="tbArt"></em>✈<em id="tbAir"></em>⚓<em id="tbNavy"></em>🎖<em id="tbGen"></em></b><small id="tbArmyLbl">армия</small></span></button>
       <button class="res click" id="techBtn" title="Технологии (T)"><i class="ri">🔬</i><span class="rv"><b id="tbTech"></b><small id="tbTechSub"></small></span></button>
       <div class="res" title="Ваши территории из всех"><i class="ri">🗺️</i><span class="rv"><b id="tbTerr"></b><small>земли</small></span></div>
       <div class="res" id="tbWarsBox"><i class="ri">⚔️</i><span class="rv"><b id="tbWars"></b><small>войн</small></span></div>
@@ -1121,7 +1121,7 @@ table.mk td.pr { display: table-cell; }
         <button class="lb-btn" id="lbNews"><i>✨</i>Что нового</button>
       </div>
     </div>
-    <div class="lb-foot"><span>Версия 0.9 · ночная карта, свой флаг, присоединение кистью, артиллерия и приказы</span><span>Пробел — пауза · M карта · R ресурсы · C курс · W рейтинг — все клавиши в «Как играть»</span></div>
+    <div class="lb-foot"><span>Версия 0.9 · ночная карта, свой флаг, присоединение кистью, артиллерия и приказы</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
   </div>
 
   <div id="modal" hidden><div class="card" id="modalCard"></div></div>
@@ -5172,7 +5172,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       ui.sel = ui.target = ui.src = null;
       const touch = matchMedia('(pointer: coarse)').matches;
       toast(touch ? '✏️ Закрась пальцем вражескую землю — или обведи её. Двумя пальцами — двигать карту'
-        : '✏️ Закрась мышкой вражескую землю — или обведи её. Правая кнопка — двигать карту, колёсико — зум');
+        : '✏️ Закрась мышкой вражескую землю — или обведи её. Правая кнопка или WASD — двигать карту, колёсико — зум');
     }
     render();
   }
@@ -5187,7 +5187,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       if (id && annexReady(id)) ui.annex.sel.add(id);
       const any = Object.keys(S.occ).some(x => S.occ[x].o === S.player);
       const touch = matchMedia('(pointer: coarse)').matches;
-      toast(any ? `🖌 Закрась занятые тобой земли (в полоску) — они войдут в страну. ${touch ? 'Двумя пальцами' : 'Правая кнопка'} — двигать карту` : '🖌 Пока нечего присоединять: сначала займи землю врага в войне', any ? '' : 'bad');
+      toast(any ? `🖌 Закрась занятые тобой земли (в полоску) — они войдут в страну. ${touch ? 'Двумя пальцами' : 'Правая кнопка или WASD'} — двигать карту` : '🖌 Пока нечего присоединять: сначала займи землю врага в войне', any ? '' : 'bad');
     }
     render();
   }
@@ -5536,8 +5536,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   const MAP_MODES = [['pol', '🏳', 'Страны'], ['dip', '🤝', 'Союзы и войны'], ['inc', '💰', 'Доход'], ['res', '📦', 'Ресурсы'], ['ter', '⛰', 'Рельеф']];
   const NAV = {
     eco: [['eco', '📊', 'Обзор и заводы', 'E'], ['town', '🏙️', 'Основать город', 'B'], ['market', '📦', 'Ресурсы и рынок', 'R'], ['tech', '🔬', 'Технологии', 'T'], ['course', '🧭', 'Курс страны', 'C']],
-    dip: [['nations', '🌍', 'Все страны', 'N'], ['rank', '🏆', 'Мировой рейтинг', 'W'], ['annex', '🏛', 'Присоединить земли', 'J']],
-    army: [['army', '🎖', 'Войска и техника', 'A'], ['draw', '⚔', 'Атака: закрасить', 'D'], ['border', '🛡', 'Войска на рубеж', 'G'], ['landing', '⚓', 'Высадка с моря', ''], ['stance', '🏰', 'Стойка армии', ''], ['fronts', '🎯', 'К моим боям', '']],
+    dip: [['nations', '🌍', 'Все страны', 'N'], ['rank', '🏆', 'Мировой рейтинг', 'P'], ['annex', '🏛', 'Присоединить земли', 'J']],
+    army: [['army', '🎖', 'Войска и техника', 'Q'], ['draw', '⚔', 'Атака: закрасить', 'F'], ['border', '🛡', 'Войска на рубеж', 'G'], ['landing', '⚓', 'Высадка с моря', ''], ['stance', '🏰', 'Стойка армии', ''], ['fronts', '🎯', 'К моим боям', '']],
   };
   const NAV_ACT = { eco: () => showEconomy(), market: () => showMarket(), tech: () => showTech(), course: () => showCourse(), nations: () => showNations(), rank: () => showRank(),
     army: () => showArmy(), draw: () => setDraw(true), fronts: () => goFront(), town: () => setFound(true), annex: () => setAnnex(true), border: () => orderBorder(), landing: () => orderLanding(), stance: () => showArmy() };
@@ -5753,7 +5753,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
         <li><i>🖱</i><span>Кликни по <b>своей</b> территории — наём, заводы, переброска. По <b>чужой</b> — сведения и дипломатия.</span></li>
         <li><i>✏️</i><span>Война? Жми внизу <b>Закрасить для штурма</b>, закрась вражескую землю и жми <b>⚔ Штурм</b>.</span></li>
         <li><i>▨</i><span>Захваченное — сначала <b>оккупация</b>. Чтобы земля стала твоей — <b>присоедини за деньги</b>.</span></li>
-        <li><i>⌨</i><span><b>Пробел</b> пауза · <b>E</b> экономика · <b>T</b> наука · <b>A</b> армия · <b>D</b> закрасить · <b>H</b> домой</span></li></ul>`;
+        <li><i>⌨</i><span><b>WASD</b> двигать карту · <b>Пробел</b> пауза · <b>E</b> экономика · <b>T</b> наука · <b>Q</b> армия · <b>F</b> закрасить · <b>H</b> домой</span></li></ul>`;
     } else {
       html = `<button class="pclose" data-close title="Закрыть (Esc)">✕</button>` + (owner(id) === S.player ? ownPanel(id) : foreignPanel(id));
     }
@@ -5910,7 +5910,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       h += `<div class="box"><h3>Наём войск</h3>
         <div class="row"><input type="range" id="recRange" min="0" max="${max}" value="${r}" ${max ? '' : 'disabled'}><span class="num" id="recNum">${r}</span></div>
         <div class="hint">Цена: <b id="recCost">${r * COST}</b> 💰 из ${fmt(money)} · 1 дивизия = ${COST} 💰</div>
-        <div class="btns" style="margin-top:8px"><button class="btn primary" id="recBtn" ${max ? '' : 'disabled'}>Нанять</button><button class="btn" data-army="1" title="Танки, авиация, флот, генералы (A)">🎖 Армия</button></div></div>`;
+        <div class="btns" style="margin-top:8px"><button class="btn primary" id="recBtn" ${max ? '' : 'disabled'}>Нанять</button><button class="btn" data-army="1" title="Танки, авиация, флот, генералы (Q)">🎖 Армия</button></div></div>`;
     }
     const foreign = [...st.adj].filter(a => owner(a) !== S.player).length;
     h += `<div class="box"><p class="hint">${foreign
@@ -6317,7 +6317,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     <li>🕊️ <b>Сложность</b> выбирается перед игрой и меняется в ⚙ Настройках: на лёгкой — год мира на старте, соседи нападают реже, оборона сильнее.</li>
     <li>🗺 <b>Нижняя панель:</b> разделы Карта, Экономика, Дипломатия, Армия. В «Карте» — режимы: союзы и войны, доход, ресурсы, рельеф (клавиша M).</li>
     <li>👊 <b>Удар:</b> над своим боем появляется кнопка — жми, и атака (или оборона) станет сильнее, до 6 раз за бой.</li>
-    <li>⌨ <b>Клавиши:</b> пробел — пауза, 1–4 — скорость, M — режим карты, E — экономика, R — ресурсы, T — технологии, C — курс, N — страны, W — рейтинг, A — армия, D — закрасить, G — войска на рубеж, J — присоединить земли, B — основать город, H — к своей стране, L — ночная/дневная карта, Esc — закрыть.</li></ol>
+    <li>⌨ <b>Клавиши:</b> WASD или стрелки — двигать карту (с Shift — быстрее), пробел — пауза, 1–4 — скорость, M — режим карты, E — экономика, R — ресурсы, T — технологии, C — курс, N — страны, P — рейтинг, Q — армия, F — закрасить, G — войска на рубеж, J — присоединить земли, B — основать город, H — к своей стране, L — ночная/дневная карта, Esc — закрыть.</li></ol>
     <p class="hint">Цель: <b>весь мир твоего цвета</b>. Кнопка 🪖 справа внизу показывает число войск на карте, 🔊 — звук. Игра сохраняется сама.</p>
     <div class="btns"><button class="btn primary" id="mOk">В бой!</button></div>`;
 
@@ -7127,6 +7127,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   $('#lbNew').onclick = () => toStart();
   $('#lbRules').onclick = () => showModal(RULES.replace('В бой!', 'Понятно'), { '#mOk': closeModal });
   $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9</h2><ul class="news-list">
+      <li><b>⌨ WASD и стрелки</b> двигают карту, с Shift — быстрее. Поэтому сменились клавиши: армия — <b>Q</b>, закрасить — <b>F</b>, рейтинг — <b>P</b>.</li>
       <li><b>🌙 Ночная карта:</b> мир как из космоса ночью — тёмные страны и тысячи огней городов. Чем больше людей и чем богаче страна, тем ярче. Приблизь — появятся огни посёлков и названия городов.</li>
       <li><b>🔥 Линии фронта светятся:</b> все войны видно сразу — ваши фронты ярко-оранжевые, чужие тусклее. Враги на карте бордовые.</li>
       <li><b>🏞 Реки и озёра</b> на карте.</li>
@@ -7244,8 +7245,44 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   });
   const modalLocked = () => (S && S.over) || !!modalCard.querySelector('#oYes');
   modal.addEventListener('click', e => { if (e.target === modal && !modalLocked() && !modalCard.classList.contains('alert')) closeModal(); });   // тревогу случайным кликом мимо не закрыть
+  // ---------- WASD и стрелки: двигать карту (с Shift — быстрее) ----------
+  const PAN_KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [1, 0], ArrowLeft: [1, 0], KeyD: [-1, 0], ArrowRight: [-1, 0] };
+  const panHeld = new Set();
+  let panVx = 0, panVy = 0, panRaf = 0, panLast = 0, panFast = false;
+  const canPan = () => (mode === 'play' || mode === 'start') && modal.hidden;
+  // в поле ввода буквы печатаются, а стрелки на ползунке двигают ползунок
+  const inField = (t, code) => !!t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'
+    || (t.tagName === 'INPUT' && (t.type !== 'range' || code.startsWith('Arrow'))));
+  function panTick(ts) {
+    const dt = Math.min(50, ts - (panLast || ts)) / 1000;
+    panLast = ts;
+    if (!canPan()) panHeld.clear();
+    let dx = 0, dy = 0;
+    for (const c of panHeld) { dx += PAN_KEYS[c][0]; dy += PAN_KEYS[c][1]; }
+    const len = Math.hypot(dx, dy) || 1;
+    const sp = Math.max(innerWidth, innerHeight) * 0.75 * (panFast ? 2.4 : 1);   // экранных пикселей в секунду
+    const a = 1 - Math.exp(-dt * (panHeld.size ? 12 : 15));                       // плавный разгон и короткое торможение
+    panVx += (dx / len * sp - panVx) * a;
+    panVy += (dy / len * sp - panVy) * a;
+    if (!panHeld.size && Math.abs(panVx) < 15 && Math.abs(panVy) < 15) { panVx = panVy = 0; panRaf = 0; panLast = 0; return; }
+    if (dt) { view.x += panVx * dt; view.y += panVy * dt; applyView(); }
+    panRaf = requestAnimationFrame(panTick);
+  }
+  addEventListener('keyup', e => {
+    panHeld.delete(e.code);
+    if (e.key === 'Shift') panFast = false;
+  });
+  addEventListener('blur', () => { panHeld.clear(); panFast = false; });   // отпустил клавишу в другом окне — карта не должна ехать сама
   addEventListener('keydown', e => {
     const typing = e.target && (e.target.tagName === 'INPUT' && e.target.type !== 'range');
+    if (e.key === 'Shift') panFast = true;
+    if (PAN_KEYS[e.code] && !e.ctrlKey && !e.metaKey && !e.altKey && canPan() && !inField(e.target, e.code)) {
+      e.preventDefault();   // стрелки не листают страницу
+      panHeld.add(e.code);
+      panFast = e.shiftKey;
+      if (!panRaf) panRaf = requestAnimationFrame(panTick);
+      return;
+    }
     if (e.key === 'Escape') {
       if (!modal.hidden) { if (!modalLocked()) closeModal(); }
       else if (mode === 'play' && ui.found) setFound(false);
@@ -7260,12 +7297,12 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       else if (e.key >= '1' && e.key <= '4' && e.key.length === 1) setSpeed(+e.key);
       else if (e.code === 'KeyE') showEconomy();
       else if (e.code === 'KeyT') showTech();
-      else if (e.code === 'KeyA') showArmy();
-      else if (e.code === 'KeyD') setDraw(!ui.draw);
+      else if (e.code === 'KeyQ') showArmy();
+      else if (e.code === 'KeyF') setDraw(!ui.draw);
       else if (e.code === 'KeyH') goHome();
       else if (e.code === 'KeyR') showMarket();
       else if (e.code === 'KeyN') showNations();
-      else if (e.code === 'KeyW') showRank();
+      else if (e.code === 'KeyP') showRank();
       else if (e.code === 'KeyM') {
         const i = MAP_MODES.findIndex(m => m[0] === ui.mapMode), nx = MAP_MODES[(i + 1) % MAP_MODES.length];
         setMapMode(nx[0]);
