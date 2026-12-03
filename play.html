@@ -1015,6 +1015,42 @@ table.mk td.pr { display: table-cell; }
 .front.pocket .fr-name { color: #f5c542; }
 .front.pocket.def .fr-name { color: #ff8a70; }
 
+/* ключевые объекты, удары ракетами и дронами (0.9.7) */
+.lnk { background: none; border: 0; padding: 0; color: #e9eef4; font: inherit; cursor: pointer; text-align: left; }
+.lnk:hover { color: var(--gold); text-decoration: underline; }
+.ahp { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; vertical-align: middle; flex: none; }
+.ahp i { display: block; height: 100%; background: #8fd86e; border-radius: 3px; transition: width .4s; }
+.ahp i.mid { background: #f0a34a; }
+.ahp i.lo { background: #ff5a3c; }
+.box > .ahp { width: 100%; height: 7px; margin-bottom: 6px; }
+.sk-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; flex-wrap: wrap; }
+.sk-row small { color: var(--muted); margin-left: 4px; }
+.sk-b { display: flex; gap: 4px; flex: none; }
+.sk-b .btn.small { padding: 4px 8px; min-width: 0; }
+.ast-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-top: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; }
+.ast-row .lnk { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-list { max-height: 260px; }
+.tg-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 64px 190px auto; align-items: center; gap: 8px; padding: 5px 4px; border-top: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; }
+.tg-row:hover { background: rgba(255, 255, 255, 0.025); }
+.tg-row .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tg-row .hint { margin: 0; font-size: 11.5px; }
+.tg-row.mine { grid-template-columns: 22px minmax(0, 1fr) 64px 90px auto; }
+@media (max-width: 700px) {
+  .tg-row, .tg-row.mine { grid-template-columns: 22px minmax(0, 1fr) 54px; }
+  .tg-row .hint { grid-column: 2 / 4; }
+  .tg-row .sk-b { grid-column: 1 / 4; justify-content: flex-end; }
+  .tg-row.mine .hint { grid-column: 2 / 3; }
+  .tg-row.mine .sk-b { grid-column: 3 / 4; }
+  .ahp { width: 54px; }
+}
+.msl-body { fill: #e8e3d8; stroke: #2a2a2a; stroke-width: 0.8px; }
+.msl.drn .msl-body { fill: #3b4148; stroke: rgba(255, 255, 255, 0.55); }
+.msl-fire { fill: #ffcf5a; filter: drop-shadow(0 0 3px #ff8a2a); }
+.msl-trail { fill: none; stroke: rgba(240, 236, 228, 0.5); stroke-width: 2.2px; stroke-linecap: round; stroke-linejoin: round; }
+.drn-trail { fill: none; stroke: rgba(200, 210, 220, 0.22); stroke-width: 1px; stroke-dasharray: 2 3; stroke-linecap: round; }
+.icpt-trail { fill: none; stroke: rgba(150, 215, 255, 0.85); stroke-width: 1.4px; stroke-linecap: round; }
+.hint.warn-line { color: #ffb08a; }
+
 </style>
 </head>
 <body>
@@ -1187,7 +1223,7 @@ table.mk td.pr { display: table-cell; }
         <button class="lb-btn" id="lbNews"><i>✨</i>Что нового</button>
       </div>
     </div>
-    <div class="lb-foot"><span>Версия 0.9.6 · военная промышленность, автофронт и котлы, тысячи городов</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
+    <div class="lb-foot"><span>Версия 0.9.7 · ракеты, дроны и ПВО, ключевые объекты, военная промышленность</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
   </div>
 
   <div id="modal" hidden><div class="card" id="modalCard"></div></div>
@@ -1265,6 +1301,12 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   const OCC_INCOME = 0.5;    // оккупированная земля даёт только половину дохода, пока её не присоединили
   // армия
   const TANK_COST = 5, AIR_COST = 8, SHIP_COST = 10, ART_COST = 4;
+  // удары по ключевым объектам: ракеты летят дальше и бьют сильнее, дроны дешевле; ПВО сбивает и то и другое
+  const MSL_COST = 6, DRN_COST = 2, AD_COST = 5;
+  const MSL_DMG = 30, DRN_DMG = 10;          // −% мощности объекта за попадание
+  const MSL_RANGE = 140, DRN_RANGE = 90;     // дальность в единицах карты (~20 км каждая)
+  const KM_PER = 20;
+  const HIT_LOSS = 16;                       // за −100% мощности хозяин сразу теряет 16 месячных доходов объекта (пожар, простой, ремонт)
   const ART_POW = 2;   // батарея в атаке = 2 дивизии, а гибнет редко (стреляет из-за спин)   // деньги; ещё нужны ресурсы (UNIT_NEED)
   const TANK_POWER = 5;      // танковая бригада в атаке стоит 5 дивизий
   const AIR_DMG = 0.6;       // эскадрилья за день боя выбивает столько защитников
@@ -1296,7 +1338,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   const MIL_MAX = 3, BAR_DAYS = 30, MILF_DAYS = 60;
   // что выпускают военные заводы: цена в очках производства = цена в деньгах
   const MILQ = { tk: { ico: '▰', name: 'Танки', one: 'танковая бригада', pts: 5 }, art: { ico: '🎯', name: 'Артиллерия', one: 'батарея', pts: 4 },
-    air: { ico: '✈', name: 'Самолёты', one: 'эскадрилья', pts: 8 }, navy: { ico: '⚓', name: 'Корабли', one: 'корабль', pts: 10 } };
+    air: { ico: '✈', name: 'Самолёты', one: 'эскадрилья', pts: 8 }, navy: { ico: '⚓', name: 'Корабли', one: 'корабль', pts: 10 },
+    msl: { ico: '🚀', name: 'Ракеты', one: 'ракета', pts: 6 }, drn: { ico: '🛩', name: 'Дроны', one: 'дрон', pts: 2 }, ad: { ico: '🛡', name: 'ПВО', one: 'батарея ПВО', pts: 5 } };
   // свои города: основать (стройка) → посёлок → город → мегаполис
   const TOWN_LV = [
     { name: 'Стройка', ico: '🏗️', inc: 0, rec: 0 },
@@ -1361,7 +1404,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       GAB: 1, PNG: 1, BGD: 1 },
   };
   // что нужно для техники, кроме денег (на одну штуку)
-  const UNIT_NEED = { tk: { steel: 1, rubber: 1 }, air: { steel: 1, oil: 1, rubber: 1 }, navy: { steel: 2 }, art: { steel: 1 } };
+  const UNIT_NEED = { tk: { steel: 1, rubber: 1 }, air: { steel: 1, oil: 1, rubber: 1 }, navy: { steel: 2 }, art: { steel: 1 }, msl: { steel: 1, oil: 1 }, drn: { oil: 0.5 }, ad: { steel: 1 } };
 
   // ---------- курс страны: две цели, очки копятся, на очки — бонусы в ветках ----------
   const COURSE_DAYS = 70, COURSE_MAX = 10;
@@ -1564,6 +1607,98 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       }
     }
   })();
+
+  // ---------- ключевые объекты стран: шахты, нефть, НПЗ, порты, электростанции, заводы ----------
+  // Объект — часть дохода своей страны (его доля уже сидит в доходе территории) плюс немного ресурсов.
+  // Его можно бить ракетами и дронами: мощность падает, хозяин сразу теряет деньги и недополучает доход, пока не починит.
+  // Кто держит клетку объекта, тот и получает его доход (захват — с оккупационной половиной).
+  const ASSET_K = {
+    coal: { ico: '⛏️', name: 'Угольные шахты', res: 'coal' },
+    ore: { ico: '⛏️', name: 'Рудники', res: 'iron' },
+    oil: { ico: '🛢️', name: 'Нефть и газ', res: 'oil' },
+    ref: { ico: '🛢️', name: 'Нефтезавод', res: 'oil' },
+    port: { ico: '⚓', name: 'Порт' },
+    power: { ico: '⚡', name: 'Электростанция' },
+    steel: { ico: '🔩', name: 'Металлургия', res: 'steel' },
+    plant: { ico: '🏭', name: 'Заводы' },
+    tech: { ico: '💾', name: 'Высокие технологии' },
+  };
+  const ASSET_SHARE = [0, 0.07, 0.13, 0.2];   // доля дохода территории (★ … ★★★)
+  const ASSET_RES = [0, 2, 4, 6];             // ресурса в месяц
+  // [страна, вид, название, долгота, широта, важность 1–3]
+  const ASSET_LIST = [
+    ['RUS', 'oil', 'Западная Сибирь (Сургут)', 73.4, 61.25, 3], ['RUS', 'ref', 'Омский НПЗ', 73.37, 54.98, 2], ['RUS', 'ref', 'Киришский НПЗ', 32.02, 59.45, 2],
+    ['RUS', 'ref', 'Нижнекамский НПЗ', 51.82, 55.63, 1], ['RUS', 'port', 'Порт Новороссийск', 37.77, 44.72, 2], ['RUS', 'port', 'Порт Усть-Луга', 28.32, 59.67, 1],
+    ['RUS', 'coal', 'Кузбасс', 86.1, 54.0, 3], ['RUS', 'steel', 'Норильский никель', 88.2, 69.35, 2], ['RUS', 'ore', 'Курская магнитная аномалия', 37.55, 51.13, 2],
+    ['RUS', 'steel', 'Магнитогорский комбинат', 58.98, 53.4, 2], ['RUS', 'power', 'Саяно-Шушенская ГЭС', 91.37, 52.83, 1],
+    ['UKR', 'coal', 'Донбасс', 37.8, 48.0, 3], ['UKR', 'ore', 'Кривой Рог', 33.39, 47.91, 2], ['UKR', 'power', 'Запорожская АЭС', 34.59, 47.51, 2],
+    ['UKR', 'port', 'Одесский порт', 30.74, 46.48, 2], ['UKR', 'ref', 'Кременчугский НПЗ', 33.42, 49.07, 1], ['UKR', 'steel', 'Мариуполь (Азовсталь)', 37.6, 47.1, 2],
+    ['BLR', 'ref', 'Мозырский НПЗ', 29.25, 52.05, 2], ['KAZ', 'oil', 'Тенгиз', 53.4, 46.15, 3], ['KAZ', 'coal', 'Экибастуз', 75.3, 51.7, 2], ['AZE', 'oil', 'Нефть Баку', 49.87, 40.4, 2],
+    ['USA', 'oil', 'Пермский бассейн', -102.5, 31.9, 3], ['USA', 'ref', 'НПЗ Порт-Артур', -93.93, 29.9, 2], ['USA', 'port', 'Порт Лос-Анджелес', -118.26, 33.73, 3],
+    ['USA', 'port', 'Порт Хьюстон', -95.0, 29.73, 2], ['USA', 'coal', 'Паудер-Ривер', -105.5, 44.0, 2], ['USA', 'plant', 'Детройт (автозаводы)', -83.05, 42.33, 2],
+    ['USA', 'tech', 'Кремниевая долина', -122.03, 37.37, 3], ['USA', 'power', 'ГЭС Гранд-Кули', -118.98, 47.96, 1],
+    ['CAN', 'oil', 'Пески Атабаски', -111.4, 57.0, 3], ['CAN', 'port', 'Порт Ванкувер', -123.1, 49.29, 1], ['MEX', 'oil', 'Кантарель', -91.8, 18.65, 2],
+    ['BRA', 'ore', 'Каражас', -50.2, -6.06, 3], ['BRA', 'oil', 'Шельф Сантус', -42.5, -22.9, 2], ['BRA', 'port', 'Порт Сантус', -46.3, -23.96, 2], ['BRA', 'power', 'ГЭС Итайпу', -54.59, -25.41, 2],
+    ['VEN', 'oil', 'Маракайбо', -71.64, 10.65, 3], ['ARG', 'oil', 'Вака-Муэрта', -69.0, -38.4, 2], ['CHL', 'ore', 'Медь Эскондиды', -69.07, -24.27, 2], ['PER', 'ore', 'Антамина', -77.05, -9.54, 1],
+    ['COL', 'oil', 'Нефть Мета', -72.5, 4.0, 1],
+    ['GBR', 'oil', 'Северное море (Абердин)', -2.1, 57.15, 2], ['GBR', 'port', 'Порт Феликстоу', 1.33, 51.96, 1], ['NOR', 'oil', 'Нефть и газ Ставангера', 5.73, 58.97, 3],
+    ['NLD', 'port', 'Порт Роттердам', 4.1, 51.95, 3], ['BEL', 'port', 'Порт Антверпен', 4.4, 51.26, 2],
+    ['DEU', 'coal', 'Рур', 7.0, 51.45, 3], ['DEU', 'port', 'Порт Гамбург', 9.97, 53.54, 2], ['DEU', 'plant', 'Людвигсхафен (химия)', 8.43, 49.48, 2],
+    ['FRA', 'power', 'АЭС Гравлин', 2.1, 51.01, 2], ['FRA', 'port', 'Порт Марсель-Фос', 4.85, 43.42, 2], ['FRA', 'plant', 'Тулуза (авиазаводы)', 1.37, 43.63, 2],
+    ['ITA', 'steel', 'Таранто (сталь)', 17.2, 40.5, 1], ['ITA', 'port', 'Порт Генуя', 8.9, 44.4, 1], ['ESP', 'port', 'Порт Альхесирас', -5.44, 36.13, 2],
+    ['POL', 'coal', 'Силезия', 19.0, 50.25, 2], ['CZE', 'plant', 'Млада-Болеслав (автозаводы)', 14.9, 50.41, 1], ['SWE', 'ore', 'Кируна', 20.22, 67.85, 2],
+    ['TUR', 'port', 'Босфор (Стамбул)', 29.0, 41.1, 2], ['TUR', 'oil', 'Терминал Джейхан', 35.8, 36.88, 1], ['EGY', 'port', 'Суэцкий канал', 32.55, 30.5, 3],
+    ['SAU', 'oil', 'Абкайк', 49.68, 25.93, 3], ['SAU', 'oil', 'Гавар', 49.3, 25.0, 3], ['SAU', 'ref', 'Рас-Танура', 50.16, 26.64, 2],
+    ['IRN', 'ref', 'Абадан', 48.3, 30.35, 2], ['IRN', 'oil', 'Терминал Харк', 50.32, 29.24, 2], ['IRQ', 'oil', 'Румайла', 47.4, 30.3, 3], ['IRQ', 'oil', 'Киркук', 44.39, 35.47, 1],
+    ['KWT', 'oil', 'Бурган', 47.95, 28.98, 2], ['QAT', 'oil', 'Рас-Лаффан (газ)', 51.53, 25.9, 3], ['ARE', 'port', 'Джебель-Али', 55.06, 25.0, 2],
+    ['ISR', 'port', 'Порт Хайфа', 35.0, 32.82, 1], ['ISR', 'tech', 'Тель-Авив (технологии)', 34.8, 32.08, 2], ['LBY', 'oil', 'Рас-Лануф', 18.57, 30.5, 2], ['DZA', 'oil', 'Хасси-Мессауд', 6.07, 31.68, 2],
+    ['NGA', 'oil', 'Дельта Нигера', 6.0, 4.8, 3], ['AGO', 'oil', 'Шельф Кабинды', 12.2, -5.55, 2], ['ZAF', 'coal', 'Мпумаланга', 29.2, -26.0, 2], ['ZAF', 'ore', 'Витватерсранд (золото)', 27.9, -26.2, 2],
+    ['COD', 'ore', 'Катанга (медь, кобальт)', 26.0, -11.0, 2],
+    ['CHN', 'port', 'Порт Шанхай', 121.8, 30.9, 3], ['CHN', 'oil', 'Дацин', 125.0, 46.6, 2], ['CHN', 'coal', 'Шаньси', 112.5, 37.9, 3], ['CHN', 'power', 'ГЭС «Три ущелья»', 111.0, 30.82, 2],
+    ['CHN', 'tech', 'Шэньчжэнь (электроника)', 114.06, 22.54, 3], ['CHN', 'steel', 'Таншань (сталь)', 118.18, 39.63, 2], ['TWN', 'tech', 'Синьчжу (чипы)', 121.0, 24.8, 3],
+    ['JPN', 'port', 'Порт Иокогама', 139.64, 35.44, 2], ['JPN', 'plant', 'Тоёта (автозаводы)', 137.15, 35.08, 2], ['KOR', 'ref', 'Ульсан (НПЗ и верфи)', 129.31, 35.54, 2],
+    ['KOR', 'tech', 'Сувон (электроника)', 127.0, 37.26, 2], ['PRK', 'coal', 'Шахты Анджу', 125.7, 39.6, 1],
+    ['IND', 'ref', 'Джамнагар', 70.07, 22.47, 3], ['IND', 'port', 'Порт Мумбаи', 72.95, 18.95, 2], ['IND', 'coal', 'Джхария', 86.4, 23.75, 2], ['IND', 'tech', 'Бангалор (IT)', 77.6, 12.97, 2],
+    ['PAK', 'port', 'Порт Карачи', 66.98, 24.85, 1], ['IDN', 'oil', 'Баликпапан', 116.83, -1.24, 2], ['IDN', 'coal', 'Уголь Калимантана', 116.0, -2.5, 1], ['MYS', 'oil', 'Бинтулу (газ)', 113.07, 3.17, 1],
+    ['AUS', 'ore', 'Пилбара', 118.6, -22.0, 3], ['AUS', 'coal', 'Ньюкасл', 151.78, -32.93, 2],
+  ];
+  const ASSETS = [], ASSET_AT = new Map(), ASSET_BY = {}, ASSETS_OF = {};
+  (function buildAssets() {
+    // та же проекция, что у карты (Natural Earth) — tools/proj.json
+    const PJ = { minx: -2.7025116864757144, miny: -1.3787383326297975, s: 366.3258904500935, pad: 10 };
+    const proj = (lon, lat) => {
+      const l = lon * Math.PI / 180, p = lat * Math.PI / 180, p2 = p * p, p4 = p2 * p2;
+      const x = l * (0.8707 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)));
+      const y = -p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4)));
+      return [(x - PJ.minx) * PJ.s + PJ.pad, (y - PJ.miny) * PJ.s + PJ.pad];
+    };
+    const cnt = {};
+    for (const [n, k, name, lon, lat, lv] of ASSET_LIST) {
+      const t = T[n];
+      if (!t || !ASSET_K[k]) continue;
+      const [x, y] = proj(lon, lat);
+      // клетка этой страны: ближайшая к точке и не занятая другим объектом (порты у моря, острова — на ближайший берег)
+      let best = -1, bd = Infinity;
+      for (const ci of t.cl) {
+        if (ASSET_AT.has(ci)) continue;
+        const [cx, cy] = cxy(ci), d = (cx - x) ** 2 + (cy - y) ** 2;
+        if (d < bd) { bd = d; best = ci; }
+      }
+      if (best < 0) continue;
+      const near = bd <= (CS * 1.6) ** 2, [cx, cy] = cxy(best);
+      const i = cnt[n + k] = (cnt[n + k] || 0) + 1;
+      const a = { id: `${n}-${k}-${i}`, n: name, k, t: n, c: best, x: near ? x : cx, y: near ? y : cy, lv };
+      ASSETS.push(a); ASSET_AT.set(best, a); ASSET_BY[a.id] = a;
+      (ASSETS_OF[n] || (ASSETS_OF[n] = [])).push(a);
+    }
+    // доля объектов в доходе территории — не больше 60%
+    for (const n in ASSETS_OF) {
+      const tot = ASSETS_OF[n].reduce((s, a) => s + ASSET_SHARE[a.lv], 0), f = Math.min(1, 0.6 / tot);
+      for (const a of ASSETS_OF[n]) { a.sh = ASSET_SHARE[a.lv] * f; a.v = T[n].income * a.sh; }
+    }
+  })();
+  const AV_SUM = {};   // сколько дохода территории приходится на её объекты
+  for (const a of ASSETS) AV_SUM[a.t] = (AV_SUM[a.t] || 0) + a.v;
   // флаги: в однофайловой сборке (dist/) они вшиты в window.WD_FLAGS, иначе — файлы из flags/
   const FLAG_URL = {};
   const flagSrc = id => {
@@ -1753,8 +1888,14 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
         }
       },
       whistle: t => tone(1500, t, 0.55, 'sine', 0.018, 420),
+      // старт ракеты: шипящий рёв, уходящий вверх
+      launch: t => { noise(t, 0.9, 0.16, 400, 3200); tone(140, t, 0.7, 'sawtooth', 0.025, 420); },
+      // дрон: жужжание мопеда
+      drone: t => { tone(118, t, 0.9, 'sawtooth', 0.02, 126); tone(236, t, 0.9, 'square', 0.006, 250); },
+      // перехват: хлопок высоко в небе
+      intercept: t => { noise(t, 0.3, 0.12, 2800, 600); tone(900, t, 0.15, 'square', 0.015, 300); },
     };
-    const GAP = { boom: 260, click: 40, coin: 80, whistle: 220 };
+    const GAP = { boom: 260, click: 40, coin: 80, whistle: 220, launch: 180, drone: 160, intercept: 140 };
     return {
       play(name, arg) {
         if (!on || !SOUNDS[name] || !init() || ctx.state !== 'running') return;
@@ -1818,7 +1959,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
 
   function makeState(playerId) {
     const st = { v: 2, day: 0, turn: 1, player: playerId, nations: {}, terr: {}, log: [], over: null, battles: [], marches: [], occ: {}, gens: [], nextId: 1, towns: [], townV: 0,
-      tech: { done: [], cur: null, left: 0, total: 0, paid: 0 }, evNext: 80, world: { crisis: 0, boom: 0 }, bomb: {}, city: {}, auto: false, pk: [], milQ: 'tk',
+      tech: { done: [], cur: null, left: 0, total: 0, paid: 0 }, evNext: 80, world: { crisis: 0, boom: 0 }, bomb: {}, city: {}, auto: false, pk: [], milQ: 'tk', ast: {},
       market: Object.fromEntries(RES_IDS.map(r => [r, RES[r].base])), mh: {}, course: { goals: [], prog: {}, pts: {}, nodes: [] } };
     const colors = genColors(playerId);
     NATION_IDS.forEach(nid => {
@@ -1847,7 +1988,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     let inc = 0, sea = false;
     for (const id of IDS) if (T[id].nation === nid) { inc += T[id].income; if (T[id].seaAdj.size) sea = true; }
     const m = MIL[nid] || 1;
-    return { tk: Math.round(inc / 5 * m), air: Math.round(inc / 9 * m), navy: sea ? Math.max(1, Math.round(inc / 10)) : 0, art: Math.round(inc / 6 * m) };
+    return { tk: Math.round(inc / 5 * m), air: Math.round(inc / 9 * m), navy: sea ? Math.max(1, Math.round(inc / 10)) : 0, art: Math.round(inc / 6 * m),
+      msl: Math.round(inc / 10 * m), drn: Math.round(inc / 4 * m), ad: 1 + Math.round(inc / 12 * m) };
   }
 
   // склад на старте: запас на 3 месяца добычи, немного стали, сталеварни у богатых
@@ -1924,6 +2066,12 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     occSet(id).add(ci);
     if (SET_AT.has(ci)) cityTaken(SET_AT.get(ci), S.occ[id].o, S.terr[id].owner);
     if (ci === T[id].capCell) capitalFell(id, S.occ[id].o, S.terr[id].owner);
+    if (ASSET_AT.has(ci)) {
+      const a = ASSET_AT.get(ci), K = ASSET_K[a.k];
+      if (S.occ[id].o === S.player) note('good', `${K.ico} Захвачен ключевой объект: ${a.n} — его доход теперь наш (пока земля занята — половина)`, { toast: true, id });
+      else if (S.terr[id].owner === S.player) note('bad', `${K.ico} Потерян ключевой объект: ${a.n}`, { toast: true, id });
+      reqLights();
+    }
   }
   function dropOcc(id) { delete S.occ[id]; delete OS[id]; }
   // доля территории, которую контролирует страна
@@ -1953,10 +2101,11 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     let s = 0;
     for (const id of IDS) {
       const t = S.terr[id], o = S.occ[id], n = o ? o.c.length : 0;
-      if (t.owner === nid) s += tInc(id) * (T[id].N - n) / T[id].N * (t.unrest ? 1 - t.unrest / 200 : 1);
-      if (o && o.o === nid) s += tInc(id) * n / T[id].N * OCC_INCOME;
+      const ti = tInc(id) - (AV_SUM[id] || 0);   // объекты — отдельно (assetInc)
+      if (t.owner === nid) s += ti * (T[id].N - n) / T[id].N * (t.unrest ? 1 - t.unrest / 200 : 1);
+      if (o && o.o === nid) s += ti * n / T[id].N * OCC_INCOME;
     }
-    return Math.round(s + cityInc(nid));
+    return Math.round(s + cityInc(nid) + assetInc(nid));
   };
   // технологии игрока
   const has = k => !!(S && S.tech && S.tech.done.includes(k));
@@ -2019,6 +2168,12 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       for (const r in dep) p[r] += dep[r] * RES_PER_LVL * k;
     }
     for (const r of RAW) p[r] *= mineMul(nid, r);
+    for (const a of ASSETS) {
+      const r = ASSET_K[a.k].res;
+      if (!r) continue;
+      const h = astHolder(a);
+      if (h === nid) p[r] = (p[r] || 0) + ASSET_RES[a.lv] * astHp(a) / 100 * (h === S.terr[a.t].owner ? 1 : OCC_INCOME);
+    }
     return p;
   }
   const steelMul = nid => (isP(nid) && cn('ind_a1') ? 1.3 : 1);
@@ -2066,7 +2221,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     return false;
   }
   function unitNeed(nid, kind, k) {
-    let m = { tk: TANK_COST, air: AIR_COST, navy: SHIP_COST, art: ART_COST }[kind];
+    let m = { tk: TANK_COST, air: AIR_COST, navy: SHIP_COST, art: ART_COST, msl: MSL_COST, drn: DRN_COST, ad: AD_COST }[kind];
     if ((kind === 'tk' || kind === 'air' || kind === 'art') && isP(nid) && hasUnion('army+ind')) m *= 0.8;
     if (kind === 'navy' && isP(nid) && cn('trade_b2')) m *= 0.7;
     m *= milDisc(nid);   // военные заводы удешевляют технику
@@ -2183,6 +2338,128 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     if (c.money > N.money * 0.4 || !payCost(nid, c)) return;
     S.terr[id][k + 'B'] = S.day + milDays(nid, k);
   }
+
+  // ---------- ключевые объекты: доход, удары ракетами и дронами, ПВО, ремонт ----------
+  const astHp = a => (S && S.ast && S.ast[a.id] !== undefined ? S.ast[a.id] : 100);
+  const astHolder = a => { const o = S.occ[a.t]; return o && occSet(a.t).has(a.c) ? o.o : S.terr[a.t].owner; };
+  const astVal = a => a.v * astHp(a) / 100;   // сколько даёт сейчас (💰 в месяц)
+  function assetInc(nid) {
+    let s = 0;
+    for (const a of ASSETS) {
+      const h = astHolder(a);
+      if (h === nid) s += astVal(a) * (h === S.terr[a.t].owner ? 1 : OCC_INCOME);
+    }
+    return s;
+  }
+  const adOf = nid => S.nations[nid].ad || 0;
+  // шанс, что ПВО страны собьёт снаряд: дроны сбивать легче
+  const icpt = (nid, kind) => (kind === 'msl' ? Math.min(0.7, 0.04 * adOf(nid)) : Math.min(0.8, 0.06 * adOf(nid)));
+  const adAirMul = nid => 1 + Math.min(1, 0.03 * adOf(nid));   // ПВО сбивает и вражеские самолёты
+  // откуда бить: ближайшая к объекту своя клетка (граница своих земель или занятые клетки)
+  function launchPt(nid, a) {
+    let best = null, bd = Infinity;
+    const test = ci => { const [x, y] = cxy(ci), d = (x - a.x) ** 2 + (y - a.y) ** 2; if (d < bd) { bd = d; best = [x, y]; } };
+    for (const id of IDS) {
+      if (S.terr[id].owner === nid) for (const ci of T[id].bd) test(ci);
+      const o = S.occ[id];
+      if (o && o.o === nid) for (const ci of o.c) test(ci);
+    }
+    return best ? { p: best, d: Math.sqrt(bd) } : null;
+  }
+  // залп по объекту: каждый снаряд сбивают с шансом по ПВО хозяина объекта; итог решается сразу, а попадания — когда долетят
+  function strikeAsset(nid, a, nm, nd) {
+    const N = S.nations[nid], E = astHolder(a);
+    if (E === nid || !atWar(nid, E)) return null;
+    const pl = launchPt(nid, a);
+    if (!pl) return null;
+    nm = Math.max(0, Math.min(nm, N.msl || 0, pl.d <= MSL_RANGE ? Infinity : 0));
+    nd = Math.max(0, Math.min(nd, N.drn || 0, pl.d <= DRN_RANGE ? Infinity : 0));
+    if (nm + nd <= 0) return null;
+    N.msl -= nm; N.drn -= nd;
+    const shots = [];
+    for (let i = 0; i < nm; i++) shots.push({ k: 'msl', hit: Math.random() >= icpt(E, 'msl'), dmg: MSL_DMG * (0.8 + Math.random() * 0.4) });
+    for (let i = 0; i < nd; i++) shots.push({ k: 'drn', hit: Math.random() >= icpt(E, 'drn'), dmg: DRN_DMG * (0.7 + Math.random() * 0.6) });
+    return { nid, E, a, from: pl.p, d: pl.d, shots, hits: 0, loss: 0, hp0: astHp(a) };
+  }
+  // попадание: мощность падает, хозяин сразу теряет деньги (пожар, простой, ремонт)
+  function strikeHit(st, sh) {
+    const a = st.a;
+    S.ast = S.ast || {};
+    const hp0 = astHp(a), hp = Math.max(0, hp0 - sh.dmg);
+    S.ast[a.id] = Math.round(hp * 10) / 10;
+    st.hits++;
+    const EN = S.nations[st.E];
+    const loss = Math.round(a.v * (hp0 - hp) / 100 * HIT_LOSS * 10) / 10, pay = Math.min(EN.money, loss);
+    EN.money -= pay;
+    if (loss > pay) EN.dbt = Math.round(((EN.dbt || 0) + loss - pay) * 10) / 10;   // чего нет в казне — «счёт за разрушения»
+    st.loss += loss;
+  }
+  // счёт за разрушения гасится половиной месячного дохода
+  function dbtPay(nid, inc) {
+    const N = S.nations[nid];
+    if (!N.dbt) return 0;
+    const k = Math.min(N.dbt, Math.max(0, inc * 0.5), N.money);
+    N.money -= k; N.dbt = Math.round((N.dbt - k) * 10) / 10;
+    if (N.dbt < 0.1) N.dbt = 0;
+    return k;
+  }
+  // объекты чинятся сами: +2% мощности в день
+  function astRepair() {
+    for (const id in S.ast || {}) {
+      const v = S.ast[id] + 2;
+      if (v >= 100 || !ASSET_BY[id]) delete S.ast[id]; else S.ast[id] = v;
+    }
+  }
+  // починить сразу за деньги и сталь
+  const repairNeed = a => { const hp = astHp(a); return { money: Math.max(2, Math.round(a.v * (100 - hp) / 100 * 5)), steel: Math.ceil((100 - hp) / 40) }; };
+  function repairAsset(a) {
+    const P = S.player;
+    if (astHolder(a) !== P || astHp(a) >= 100) return false;
+    const c = costOf(P, repairNeed(a));
+    if (!payCost(P, c)) { toast(`Нужно ${fmt(c.money)} 💰`, 'bad'); return false; }
+    delete S.ast[a.id];
+    SFX.play('build');
+    addLog(`🔧 Починили: ${a.n} (${fmt(c.money)} 💰)`, 'good');
+    save(); reqLights();
+    return true;
+  }
+  let ASSET_HITS = [];   // где на экране значки объектов (для клика)
+  const strikeKm = d => Math.round(d * KM_PER / 50) * 50;
+  // итог залпа — словами
+  function strikeText(st) {
+    const n = st.shots.length, shot = st.shots.filter(s => !s.hit).length, hp = Math.round(astHp(st.a));
+    return `попаданий ${st.hits} из ${n}${shot ? `, ПВО сбила ${shot}` : ''}. Мощность ${hp}%${st.loss >= 0.5 ? `, ущерб ${fmt(Math.round(st.loss))} 💰` : ''}`;
+  }
+  // компьютер: держит ПВО, в войну покупает ракеты и дроны и раз в месяц бьёт по самому ценному объекту врага
+  function aiStrikes(nid) {
+    const N = S.nations[nid], wars = warsOf(nid), P = S.player;
+    const adWant = 2 + Math.round(netIncome(nid) / 6) + (wars.length ? 3 : 0);
+    if (adOf(nid) < adWant) aiBuy(nid, 'ad', N.money * 0.06, adWant - adOf(nid));
+    if (!wars.length) return;
+    aiBuy(nid, 'msl', N.money * 0.06, 6);
+    aiBuy(nid, 'drn', N.money * 0.04, 15);
+    if (!((N.msl || 0) > 0 || (N.drn || 0) > 0) || Math.random() > 0.65) return;
+    const reach = (N.msl || 0) > 0 ? MSL_RANGE : DRN_RANGE;
+    let best = null, bv = 0;
+    for (const a of ASSETS) {
+      const E = astHolder(a);
+      if (!wars.includes(E) || astHp(a) < 40) continue;
+      if (E === P && Math.random() > dmOf().atk) continue;   // на лёгком — реже по вам
+      const v = astVal(a);
+      if (v <= bv) continue;
+      const pl = launchPt(nid, a);
+      if (!pl || pl.d > reach) continue;
+      best = a; bv = v;
+    }
+    if (!best) return;
+    const st = strikeAsset(nid, best, 1 + Math.floor(Math.random() * 3), 2 + Math.floor(Math.random() * 6));
+    if (!st) return;
+    for (const sh of st.shots) if (sh.hit) strikeHit(st, sh);
+    if (st.E === P) {
+      note('bad', `🚀 Удар по нашему объекту «${best.n}»! Бьёт: ${nName(nid)}. ${strikeText(st)}`, { toast: true, id: best.t, sfx: 'bad' });
+      strikeFx(st, false);
+    } else if (best.lv >= 3 && Math.random() < 0.3) note('world', `🚀 ${nName(nid)} бьёт ракетами по «${best.n}» (${nName(st.E)})`, { id: best.t });
+  }
   const fuelMul = nid => (isP(nid) ? (cn('sci_b3') ? 0.5 : 1) * (hasUnion('army+sci') ? 0.75 : 1) : 1);
   // за месяц: добыча, потом сталеварни переплавляют железо с углём в сталь
   function resMonth(nid) {
@@ -2190,6 +2467,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     N.res = N.res || newRes();
     const p = prodOf(nid);
     for (const r of RAW) N.res[r] += p[r];
+    if (p.steel) N.res.steel += p.steel;   // металлургия (ключевые объекты)
     const m = N.mills || 0;
     N.millsIdle = 0;
     if (m) {
@@ -2712,6 +2990,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       st.bomb = st.bomb || {};
       st.city = st.city || {};
       st.pk = st.pk || [];
+      st.ast = st.ast || {};
       if (st.evNext === undefined) st.evNext = st.day + 60;
       for (const id in st.terr) if (st.terr[id].dig === undefined) st.terr[id].dig = 10;
       for (const b of st.battles) if (!b.kind) { b.kind = 'region'; b.d0 = Math.max(1, st.terr[b.dst].troops + b.att); }
@@ -2722,6 +3001,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
         N.slot = N.slot || 1 + Math.floor(Math.random() * 28);
         if (N.tk === undefined) Object.assign(N, startForces(n));
         if (N.art === undefined) N.art = startForces(n).art;   // артиллерия появилась в 0.9
+        if (N.ad === undefined) { const f = startForces(n); N.msl = f.msl; N.drn = f.drn; N.ad = f.ad; }   // ракеты, дроны и ПВО — в 0.9.7
         if (!N.res) Object.assign(N, startEco(n));
         if (N.wars.includes(st.player) && !N.dip.war) N.dip.war = { since: st.turn, taken: 0, lost: 0 };
       }
@@ -2747,7 +3027,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       bombed = Math.min(def, sround(b.air * airDmg(b.a)));
       def -= bombed;
       let lost = 0;
-      const pl = airLoss(b.a) * (isP(S.terr[b.dst].owner) && cn('sci_b1') ? 2 : 1);
+      const pl = airLoss(b.a) * (isP(S.terr[b.dst].owner) && cn('sci_b1') ? 2 : 1) * adAirMul(S.terr[b.dst].owner);
       for (let i = 0; i < b.air; i++) if (Math.random() < pl) lost++;
       if (lost) { b.air -= lost; S.nations[b.a].air = Math.max(0, S.nations[b.a].air - lost); b.airL = (b.airL || 0) + lost; }
     }
@@ -3210,7 +3490,9 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     const N = S.nations[nid];
     let mine = terrOf(nid);
     if (!mine.length) { N.alive = false; return; }
-    N.money += netIncome(nid);
+    const inc0 = netIncome(nid);
+    N.money += inc0;
+    dbtPay(nid, inc0);
     const isBorder = id => { for (const a of T[id].adj) if (S.terr[a].owner !== nid) return true; return !!S.occ[id]; };
     const threat = id => {
       let th = 0;
@@ -3264,6 +3546,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
 
     aiCities(nid, mine, borders);
     aiMil(nid, mine);
+    aiStrikes(nid);
     const warm = Math.min(1, 0.2 + S.turn * 0.08);
     N.wars = warsOf(nid);
 
@@ -3386,7 +3669,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     unrestMonth();
     const inc = netIncome(P);
     S.nations[P].money += inc;
-    incomeFx = inc;
+    incomeFx = Math.round(inc - dbtPay(P, inc));
     for (const n of NATION_IDS) {
       const N = S.nations[n];
       if (N.shock > 0) N.shock--;
@@ -3471,6 +3754,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     pocketTick();
     autoFront();
     milBuildTick();
+    astRepair();
     // окопы: кто не под ударом — день за днём укрепляется (с сапёрами — вдвое быстрее)
     const hit = new Set(S.battles.map(b => b.dst));
     const sap = (cn('army_b2') ? 2 : 1) * (stance() === 'def' ? 2 : 1);
@@ -4987,6 +5271,23 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   }
   function drawMapIcons(c, z, k, ox, oy, W, H, boxes) {
     const mm = ui.mapMode, P = S.player, off = (x, y) => x < -30 || y < -30 || x > W + 30 || y > H + 30;
+    // ключевые объекты: всегда видны вражеские (в войну) и повреждённые, остальные — при приближении
+    ASSET_HITS = [];
+    for (const a of ASSETS) {
+      const h = astHolder(a), hp = astHp(a), foe = !!P && h !== P && atWar(P, h), sel = ui.asset === a.id;
+      if (z < 1.25 && !foe && hp >= 100 && !sel) continue;
+      const x = a.x * k + ox, y = a.y * k + oy;
+      if (off(x, y)) continue;
+      const ring = foe ? '#ff6b52' : h === P ? '#6fdc7a' : 'rgba(255, 255, 255, 0.75)';
+      c.drawImage(iconSprite('as' + a.k + (foe ? 'f' : h === P ? 'm' : 'o'), ASSET_K[a.k].ico, hp < 60 ? '#4a2418' : '#1d2633', ring), x - 12, y - 12, 24, 24);
+      if (sel) { c.beginPath(); c.arc(x - 1, y - 1, 13, 0, 6.2832); c.lineWidth = 2; c.strokeStyle = '#f5c542'; c.stroke(); }
+      if (hp < 100) {   // полоска мощности
+        c.fillStyle = 'rgba(0, 0, 0, 0.75)'; c.fillRect(x - 12, y + 10, 22, 4.5);
+        c.fillStyle = hp < 35 ? '#ff5a3c' : hp < 70 ? '#ffb03c' : '#9be37a'; c.fillRect(x - 11, y + 11, 20 * hp / 100, 2.5);
+      }
+      boxes.push([x - 11, y - 11, x + 11, y + 14]);
+      ASSET_HITS.push([x - 1, y - 1, a]);
+    }
     // торговые пути
     if (mm === 'res' && S.routes && P) {
       const a = capPt(P);
@@ -6124,6 +6425,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     if (ui.found) { tryFound(downXY); return; }
     if (ui.draw) { if (id) toggleStrike(id); return; }
     if (ui.annex) { if (id) toggleAnnex(id); return; }
+    const as = assetAt(downXY);
+    if (as) { selectAsset(as); return; }
     const cs = cityAt(downXY);
     if (cs) { selectCity(cs); return; }
     if (!id) { clearSel(); return; }
@@ -6133,6 +6436,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   function selectTerr(id) {
     const P = S.player, prev = ui.sel;
     ui.city = null;
+    if (ui.asset != null) { ui.asset = null; reqLights(); }
     if (owner(id) === P) {
       if (ui.target !== id && prev && prev !== id && owner(prev) === P && T[prev].adj.has(id)) {
         ui.target = id;                 // переброска
@@ -6153,7 +6457,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     ensureVisible(id);
   }
 
-  function clearSel() { ui.sel = null; ui.target = null; ui.src = null; if (ui.city != null) { ui.city = null; reqLights(); } if (S) render(); }
+  function clearSel() { ui.sel = null; ui.target = null; ui.src = null; if (ui.city != null || ui.asset != null) { ui.city = null; ui.asset = null; reqLights(); } if (S) render(); }
   // панель города: развитие своего, штурм вражеского
   function cityPanel(s) {
     const P = S.player, h = setHolder(s), lv = cityLv(s) || { g: 0, d: 0 }, mine = h === P, N = S.nations[P];
@@ -6205,7 +6509,20 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     }
     return best;
   }
+  // клик по ключевому объекту
+  function assetAt(xy) {
+    if (!xy || !S) return null;
+    const sx = xy[0] * view.k + view.x, sy = xy[1] * view.k + view.y;
+    let best = null, bd = 13 * 13;
+    for (const [x, y, a] of ASSET_HITS) { const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < bd) { bd = d; best = a; } }
+    return best;
+  }
+  function selectAsset(a) {
+    ui.asset = a.id; ui.city = null; ui.sel = a.t; ui.target = null; ui.src = null;
+    render(); reqLights();
+  }
   function selectCity(s) {
+    ui.asset = null;
     ui.city = s.c; ui.sel = s.t; ui.target = null; ui.src = null;
     render(); reqLights();
   }
@@ -6550,7 +6867,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       const k = Math.min(Math.max(0, D.troops - 1), Math.round(sq * airDmg(P) * 3 / ok.length + Math.random() * 0.8));
       D.troops -= k; killed += k;
     }
-    for (let i = 0; i < sq; i++) if (Math.random() < airLoss(P) * 3) lost++;
+    const aa = ok.length ? adAirMul(owner(ok[0])) : 1;   // ПВО врага сбивает чаще
+    for (let i = 0; i < sq; i++) if (Math.random() < airLoss(P) * 3 * aa) lost++;
     if (lost) N.air = Math.max(0, N.air - lost);
     return { ok, killed, lost };
   }
@@ -6706,6 +7024,117 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     save(); render();
   }
 
+  // ---------- удары ракетами и дронами: полёт на карте ----------
+  // Ракета идёт высокой дугой и оставляет дымный след, дрон — низко, медленно и чуть виляя.
+  // Сбитые взрываются в воздухе (от цели навстречу тянется след ракеты ПВО), долетевшие — взрываются на объекте.
+  const MSL_SHAPE = 'M9,0L4,-1.7L-6,-1.7L-9,-3.6L-9,3.6L-6,1.7L4,1.7Z', DRN_SHAPE = 'M7,0L-5,-6.5L-2.6,0L-5,6.5Z';
+  const STRIKES = [];
+  function strikeFx(st, live) {
+    if (!live && STRIKES.length >= 4) return;   // удары компьютера — только для красоты, не больше нескольких сразу
+    const a = st.a, [fx, fy] = st.from, L = Math.hypot(a.x - fx, a.y - fy) || 1;
+    const now = performance.now(), wait = live ? 0 : 150;
+    const items = st.shots.map((sh, i) => {
+      const msl = sh.k === 'msl';
+      const dur = (msl ? clamp(L * view.k / 300, 1.4, 3.4) : clamp(L * view.k / 140, 2.4, 5.6)) * 1000;
+      const to = [a.x + (Math.random() - 0.5) * CS * 0.9, a.y + (Math.random() - 0.5) * CS * 0.9];
+      const from = [fx + (Math.random() - 0.5) * CS * 0.6, fy + (Math.random() - 0.5) * CS * 0.6];
+      const side = (Math.random() - 0.5) * 0.5;
+      const ctrl = msl ? [(from[0] + to[0]) / 2 + side * L * 0.2, (from[1] + to[1]) / 2 - L * 0.42]
+        : [(from[0] + to[0]) / 2 + side * L * 0.5, (from[1] + to[1]) / 2 + side * L * 0.3];
+      return { sh, msl, t0: now + wait + i * (msl ? 280 : 190) + Math.random() * 90, dur, from, to, ctrl, trail: [], e: null, done: false,
+        cut: sh.hit ? 1 : 0.7 + Math.random() * 0.18, up: [to[0] + (Math.random() - 0.5) * CS * 3, to[1] + (Math.random() - 0.5) * CS * 3] };
+    });
+    const lay = el('g', {}, gPlanes);
+    STRIKES.push({ st, live, items, lay, tr: el('g', {}, lay) });   // следы — снизу, снаряды — поверх
+    if (STRIKES.length === 1) requestAnimationFrame(strikeTick);
+  }
+  const qbez = (A, C, B, t) => { const u = 1 - t; return [u * u * A[0] + 2 * u * t * C[0] + t * t * B[0], u * u * A[1] + 2 * u * t * C[1] + t * t * B[1]]; };
+  function strikeBlast(x, y, sc, big) {
+    if (!onScreen(x, y)) return;
+    const g = el('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${(sc * (big ? 1.25 : 0.9)).toFixed(2)})`, class: 'blast' }, gFx);
+    el('circle', { r: 15, class: 'bl-flash' }, g);
+    el('circle', { r: 9, class: 'bl-fire' }, g);
+    el('circle', { r: 6, class: 'bl-ring' }, g);
+    el('circle', { cx: (Math.random() - 0.5) * 10, cy: -3, r: 7, class: 'smoke' }, g);
+    setTimeout(() => g.remove(), 2800);
+  }
+  // залп закончился: итог в сводку (для своих ударов)
+  function strikeDone(R) {
+    R.lay.remove();
+    if (!R.live) return;
+    for (const it of R.items) if (!it.done) { it.done = true; if (it.sh.hit) strikeHit(R.st, it.sh); }
+    const st = R.st;
+    note(st.hits ? 'good' : 'bad', `🚀 Удар по «${st.a.n}» (${nName(st.E)}): ${strikeText(st)}`, { toast: true, id: st.a.t });
+    flushEvents();
+    save(); render(); reqLights();
+  }
+  // новая игра или выход в меню: полёты просто убираются
+  function strikeClear() { for (const R of STRIKES) R.lay.remove(); STRIKES.length = 0; }
+  function strikeTick(ts) {
+    if (mode !== 'play' || !S) { strikeClear(); return; }
+    const k = view.k, sc = clamp(0.6 + (k / fitK) * 0.05, 0.7, 1.1);
+    for (let r = STRIKES.length - 1; r >= 0; r--) {
+      const R = STRIKES[r];
+      R.tr.textContent = '';
+      let left = 0;
+      for (const it of R.items) {
+        if (it.done) continue;
+        left++;
+        if (ts < it.t0) continue;
+        if (!it.e) {
+          it.e = el('g', { class: 'msl' + (it.msl ? '' : ' drn') }, R.lay);
+          el('path', { d: it.msl ? MSL_SHAPE : DRN_SHAPE, class: 'msl-body' }, it.e);
+          if (it.msl) el('circle', { cx: -10, cy: 0, r: 2.6, class: 'msl-fire' }, it.e);
+          const [lx, ly] = toScreen(...it.from);
+          if (it.msl) boom(lx, ly, false);
+          SFX.play(it.msl ? 'launch' : 'drone');
+        }
+        const t = Math.min(it.cut, (ts - it.t0) / it.dur);
+        const p = qbez(it.from, it.ctrl, it.to, t), p2 = qbez(it.from, it.ctrl, it.to, Math.min(1, t + 0.01));
+        const [x, y] = toScreen(...p), ang = Math.atan2(p2[1] - p[1], p2[0] - p[0]) * 180 / Math.PI;
+        const wob = it.msl ? 0 : Math.sin(ts / 140 + it.t0) * 1.2;
+        it.e.setAttribute('transform', `translate(${x.toFixed(1)},${(y + wob).toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${sc.toFixed(2)})`);
+        it.trail.push(p);
+        if (it.trail.length > (it.msl ? 38 : 14)) it.trail.shift();
+        if (it.trail.length > 2) el('path', { d: 'M' + it.trail.map(q => toScreen(...q).map(v => v.toFixed(1)).join(',')).join('L'), class: it.msl ? 'msl-trail' : 'drn-trail' }, R.tr);
+        // ракета ПВО летит навстречу
+        if (!it.sh.hit && t > it.cut - 0.13) {
+          const u = clamp((t - (it.cut - 0.13)) / 0.13, 0, 1), [ux, uy] = toScreen(...it.up);
+          el('path', { d: `M${ux.toFixed(1)},${uy.toFixed(1)}L${(ux + (x - ux) * u).toFixed(1)},${(uy + (y - uy) * u).toFixed(1)}`, class: 'icpt-trail' }, R.tr);
+        }
+        if (t < it.cut) continue;
+        it.done = true; left--;
+        it.e.remove();
+        if (it.sh.hit) {
+          const [bx, by] = toScreen(...it.to);
+          strikeBlast(bx, by, sc, it.msl);
+          if (it.msl) boom(bx + (Math.random() - 0.5) * 12 * sc, by + (Math.random() - 0.5) * 10 * sc, true);
+          SFX.play('boom');
+          if (R.live) { strikeHit(R.st, it.sh); renderPanel(true); reqLights(); }
+        } else {
+          if (onScreen(x, y)) { const g = el('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${(sc * 0.55).toFixed(2)})`, class: 'blast' }, gFx); el('circle', { r: 15, class: 'bl-flash' }, g); el('circle', { r: 6, class: 'bl-ring' }, g); setTimeout(() => g.remove(), 900); }
+          SFX.play('intercept');
+        }
+      }
+      if (!left) { STRIKES.splice(r, 1); strikeDone(R); }
+    }
+    if (STRIKES.length) requestAnimationFrame(strikeTick);
+  }
+  // удар игрока
+  function playerStrike(a, nm, nd) {
+    if (mode !== 'play' || !S || S.over) return;
+    const P = S.player, E = astHolder(a);
+    if (E === P) return;
+    if (!atWar(P, E)) { toast('Бить можно только по объектам тех, с кем война', 'bad'); return; }
+    const st = strikeAsset(P, a, nm, nd);
+    if (!st) { toast('🚀 Не долетит или нечем бить — купи ракеты и дроны (U)', 'bad'); return; }
+    const [sx, sy] = toScreen(a.x, a.y);
+    if (!onScreen(sx, sy)) focusOn(a.t);
+    strikeFx(st, true);
+    toast(`🚀 Залп по «${a.n}»: ${st.shots.filter(s => s.k === 'msl').length} 🚀 · ${st.shots.filter(s => s.k === 'drn').length} 🛩`);
+    renderPanel(true);
+  }
+
   function renderLasso() {
     gLasso.textContent = '';
     if (mode !== 'play') return;
@@ -6797,10 +7226,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   const NAV = {
     eco: [['eco', '📊', 'Обзор и заводы', 'E'], ['town', '🏙️', 'Основать город', 'B'], ['market', '📦', 'Ресурсы и рынок', 'R'], ['tech', '🔬', 'Технологии', 'T'], ['course', '🧭', 'Курс страны', 'C']],
     dip: [['nations', '🌍', 'Все страны', 'N'], ['rank', '🏆', 'Мировой рейтинг', 'P'], ['annex', '🏛', 'Присоединить земли', 'J']],
-    army: [['army', '🎖', 'Войска и техника', 'Q'], ['mil', '⚙', 'Военная промышленность', 'K'], ['draw', '⚔', 'Атака: закрасить', 'F'], ['border', '🛡', 'Войска на рубеж', 'G'], ['landing', '⚓', 'Высадка с моря', ''], ['stance', '🏰', 'Стойка армии', ''], ['fronts', '🎯', 'К моим боям', '']],
+    army: [['army', '🎖', 'Войска и техника', 'Q'], ['mil', '⚙', 'Военная промышленность', 'K'], ['strikes', '🚀', 'Удары и ПВО', 'U'], ['draw', '⚔', 'Атака: закрасить', 'F'], ['border', '🛡', 'Войска на рубеж', 'G'], ['landing', '⚓', 'Высадка с моря', ''], ['stance', '🏰', 'Стойка армии', ''], ['fronts', '🎯', 'К моим боям', '']],
   };
   const NAV_ACT = { eco: () => showEconomy(), market: () => showMarket(), tech: () => showTech(), course: () => showCourse(), nations: () => showNations(), rank: () => showRank(),
-    army: () => showArmy(), mil: () => showMil(), draw: () => setDraw(true), fronts: () => goFront(), town: () => setFound(true), annex: () => setAnnex(true), border: () => orderBorder(), landing: () => orderLanding(), stance: () => showArmy() };
+    army: () => showArmy(), mil: () => showMil(), strikes: () => showStrikes(), draw: () => setDraw(true), fronts: () => goFront(), town: () => setFound(true), annex: () => setAnnex(true), border: () => orderBorder(), landing: () => orderLanding(), stance: () => showArmy() };
   function goFront() {
     const P = S.player;
     const b = S.battles.find(x => x.a === P) || S.battles.find(x => owner(x.dst) === P || (S.occ[x.dst] && S.occ[x.dst].o === P));
@@ -7014,6 +7443,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
         <li><i>✏️</i><span>Война? Жми внизу <b>Закрасить для штурма</b>, закрась вражескую землю и жми <b>⚔ Штурм</b>.</span></li>
         <li><i>▨</i><span>Захваченное — сначала <b>оккупация</b>. Чтобы земля стала твоей — <b>присоедини за деньги</b>.</span></li>
         <li><i>⌨</i><span><b>WASD</b> двигать карту · <b>Пробел</b> пауза · <b>E</b> экономика · <b>T</b> наука · <b>Q</b> армия · <b>F</b> закрасить · <b>H</b> домой</span></li></ul>`;
+    } else if (ui.asset != null && ASSET_BY[ui.asset]) {
+      html = assetPanel(ASSET_BY[ui.asset]);
     } else if (ui.city != null && SET_AT.has(ui.city)) {
       html = cityPanel(SET_AT.get(ui.city));
     } else {
@@ -7129,6 +7560,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
         ${builds ? `<div>🏗 Строится заводов: <b>${builds}</b></div>` : questOpen('fac') ? '' : '<div class="warn">🏭 Заводы не строятся <button class="btn small" data-open="eco">Построить</button></div>'}
         ${townsOf(P).some(u => u.bld) ? `<div>🏗️ Строятся города: <b>${townsOf(P).filter(u => u.bld).length}</b></div>` : ''}
         ${(() => { const st = milStats(P), L = S.milLast; return (st.bld ? `<div>🏗 Строится военного: <b>${st.bld}</b></div>` : '')
+          + (ASSETS.some(a => astHolder(a) === P && astHp(a) < 100) ? `<div class="warn">🔧 Повреждены наши объекты: <b>${ASSETS.filter(a => astHolder(a) === P && astHp(a) < 100).length}</b> <button class="btn small" data-open="strikes">Чинить</button></div>` : '')
           + (L && L.why && S.day - L.day < 40 ? `<div class="warn">⚙ Военные заводы стоят: ${L.why === 'crew' ? 'нет экипажей' : 'нет ресурсов'} <button class="btn small" data-open="mil">Открыть</button></div>` : ''); })()}
         ${S.course.goals.length ? (Object.keys(COURSES).some(k => cFree(k) > 0) ? '<div class="warn">🧭 Есть очки курса <button class="btn small" data-open="course">Вложить</button></div>' : '')
           : questOpen('course') ? '' : '<div class="warn">🧭 Курс страны не выбран <button class="btn small" data-open="course">Выбрать</button></div>'}
@@ -7171,6 +7603,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       + `<button data-ptab="mil" class="${tab === 'mil' ? 'on' : ''}">⚙ Военное${canMil && tab !== 'mil' ? '<i class="pdot"></i>' : ''}</button></div>`;
     if (tab === 'eco') {
       h += facBox(id);
+      h += assetsBox(id);
       h += townBox(id);
     } else if (tab === 'mil') {
       h += milBox(id);
@@ -7247,6 +7680,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     const tl = S.nations[o].tl || 0, facN = terrOf(o).reduce((s0, x) => s0 + (S.terr[x].fac || 0), 0), ms = milStats(o);
     info.push(`🔬 Наука: ур. ${tl}${tl ? ` (+${tl * 5}% в бою)` : ''} · 🏭 заводов: ${facN}`);
     if (ms.bar || ms.mil) info.push(`⚙ Военное: казармы ${ms.bar} ур. (+${ms.rec} 🪖/мес) · военные заводы ${ms.mil} ур.`);
+    const oa = ASSETS.filter(a => astHolder(a) === o);
+    if (oa.length) info.push(`🎯 Ключевые объекты: ${oa.slice(0, 4).map(a => `${ASSET_K[a.k].ico} ${esc(a.n)}${astHp(a) < 100 ? ` (${Math.round(astHp(a))}%)` : ''}`).join(', ')}${oa.length > 4 ? ` и ещё ${oa.length - 4}` : ''} · 🛡 ПВО ${adOf(o)}`);
     info.push(`⛏ Окопы здесь: +${digPct(t.dig, o)}% к обороне`);
     info.push(`📦 Залежи: ${depStr(id)}`);
     info.push(theirWars.length ? `🔥 Воюет с: ${theirWars.slice(0, 5).map(x => esc(nName(x))).join(', ')}${theirWars.length > 5 ? ` и ещё ${theirWars.length - 5}` : ''}` : '🕊 Ни с кем больше не воюет');
@@ -7402,8 +7837,12 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     panel.querySelectorAll('[data-mil]').forEach(b => { b.onclick = () => { if (buildMil(b.dataset.mid, b.dataset.mil)) render(); }; });
     panel.querySelectorAll('[data-milq]').forEach(b => { b.onclick = () => { setMilQ(b.dataset.milq); render(); }; });
     panel.querySelectorAll('[data-milall]').forEach(b => { b.onclick = showMil; });
+    panel.querySelectorAll('[data-strikes]').forEach(b => { b.onclick = showStrikes; });
+    panel.querySelectorAll('[data-sk]').forEach(b => { b.onclick = () => playerStrike(ASSET_BY[b.dataset.aid], b.dataset.sk === 'msl' ? +b.dataset.n : 0, b.dataset.sk === 'drn' ? +b.dataset.n : 0); });
+    panel.querySelectorAll('[data-rep]').forEach(b => { b.onclick = () => { if (repairAsset(ASSET_BY[b.dataset.rep])) render(); }; });
+    panel.querySelectorAll('[data-asel]').forEach(b => { b.onclick = () => { const a = ASSET_BY[b.dataset.asel]; selectAsset(a); }; });
     panel.querySelectorAll('[data-close]').forEach(b => { b.onclick = clearSel; });
-    panel.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => ({ tech: showTech, eco: showEconomy, course: showCourse, market: showMarket, town: () => setFound(true), mil: showMil }[b.dataset.open] || showEconomy)(); });
+    panel.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => ({ tech: showTech, eco: showEconomy, course: showCourse, market: showMarket, town: () => setFound(true), mil: showMil, strikes: showStrikes }[b.dataset.open] || showEconomy)(); });
     panel.querySelectorAll('[data-ptab]').forEach(b => { b.onclick = () => { ui.ptab = b.dataset.ptab; renderPanel(true); }; });
     panel.querySelectorAll('[data-qgo]').forEach(b => { b.onclick = () => questGo(b.dataset.qgo); });
     panel.querySelectorAll('[data-fortify]').forEach(b => { b.onclick = () => fortify(b.dataset.fortify); });
@@ -7599,6 +8038,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     <li>🏛 <b>Присоединение кистью</b> (клавиша J или «Дипломатия» внизу): закрась занятые земли — внизу видны цена, население, недовольство и риск бунтов. Собери все земли, например Корею, — провозгласи новое государство.</li>
     <li>🕊️ <b>Сложность</b> выбирается перед игрой и меняется в ⚙ Настройках: на лёгкой — год мира на старте, соседи нападают реже, оборона сильнее.</li>
     <li>🗺 <b>Нижняя панель:</b> разделы Карта, Экономика, Дипломатия, Армия. В «Карте» — режимы: союзы и войны, доход, ресурсы, рельеф (клавиша M).</li>
+    <li>🚀 <b>Удары и ПВО</b> (клавиша U или клик по значку объекта на карте): у стран есть ключевые объекты — шахты Донбасса и Рура, нефть Сибири и Аравии, НПЗ, порты, АЭС, заводы чипов. В войну бей по ним ракетами (далеко, −${MSL_DMG}%) и дронами (дёшево, −${DRN_DMG}%): враг сразу теряет деньги и доход, пока не починит. Своё прикрывай ПВО — она сбивает ракеты, дроны и самолёты. Захватил клетку объекта — его доход твой.</li>
     <li>⚙ <b>Военное</b> (вкладка у своей страны или клавиша K): 🪖 <b>казармы</b> каждый месяц бесплатно готовят новобранцев (пока хватает людей) и прибавляют резерв, ⚙ <b>военные заводы</b> сами выпускают выбранную технику — танки, батареи, самолёты или корабли — и делают её покупку дешевле (−5% за уровень). Обычные заводы в той же земле ускоряют военный.</li>
     <li>🤖 <b>Автофронт</b> (кнопка рядом с «Закрасить для штурма»): фронт сам двигается там, где наших больше — каждые 3 дня откусывает полосу земли. Крупные и укреплённые города обходит — их берут «Штурмом».</li>
     <li>⭕ <b>Котлы:</b> вражеская земля, отрезанная от своих, — котёл. Окружённые без снабжения тают и через несколько дней сдаются (город держится дольше), но могут прорваться. Наших в котле выручает только штурм, который снова соединит их со своими.</li>
@@ -7606,7 +8046,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     <li>👥 <b>Люди и мобилизация:</b> армия не может быть больше, чем позволяет население (предел — в Штабе), техника тоже нужна с экипажами. На страну напали — она призывает резерв, а у больших стран он огромный. Чем глубже наступаешь в большую страну, тем больше войск теряется в пути, а чтобы удержать захваченную страну, нужен гарнизон.</li>
     <li>✈ <b>Бомбардировка</b> (кнопка рядом со «Штурмом» или клавиша V): закрась цель — свободные самолёты пролетят над ней и сбросят бомбы. Потом ${BOMB_DAYS} дней штурм этих земель на 20% сильнее, а бомбы выбивают немного защитников. Стоит денег и топлива, зенитки иногда сбивают самолёт.</li>
     <li>👊 <b>Удар:</b> над своим боем появляется кнопка — жми, и атака (или оборона) станет сильнее, до 6 раз за бой.</li>
-    <li>⌨ <b>Клавиши:</b> WASD или стрелки — двигать карту (с Shift — быстрее), пробел — пауза, 1–4 — скорость, M — режим карты, E — экономика, R — ресурсы, T — технологии, C — курс, N — страны, P — рейтинг, Q — армия, K — военная промышленность, F — закрасить, V — бомбардировка, G — войска на рубеж, J — присоединить земли, B — основать город, H — к своей стране, L — ночная/дневная карта, Esc — закрыть.</li></ol>
+    <li>⌨ <b>Клавиши:</b> WASD или стрелки — двигать карту (с Shift — быстрее), пробел — пауза, 1–4 — скорость, M — режим карты, E — экономика, R — ресурсы, T — технологии, C — курс, N — страны, P — рейтинг, Q — армия, K — военная промышленность, U — удары и ПВО, F — закрасить, V — бомбардировка, G — войска на рубеж, J — присоединить земли, B — основать город, H — к своей стране, L — ночная/дневная карта, Esc — закрыть.</li></ol>
     <p class="hint">Цель: <b>весь мир твоего цвета</b>. Кнопка 🪖 справа внизу показывает число войск на карте, 🔊 — звук. Игра сохраняется сама.</p>
     <div class="btns"><button class="btn primary" id="mOk">В бой!</button></div>`;
 
@@ -7630,6 +8070,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       ${row('art', '🎯', 'Артиллерия', ART_COST, N.art || 0, Math.max(0, freeArt(P)), `В атаке батарея = ${ART_POW} дивизии и почти не гибнет. Свободные батареи усиливают оборону: +1% за каждую (до +25%, сейчас +${Math.round((artDef(P) - 1) * 100)}%).`)}
       ${row('navy', '⚓', 'Корабли', SHIP_COST, N.navy, null, `Без флота нельзя наступать и перебрасывать войска через море. Корабль везёт ${shipCap(P)} дивизий.`)}
       ${(() => { const st = milStats(P); return `<div class="mil-sum"><span>⚙ <b>Военная промышленность:</b> казармы ${st.bar} ур. (+${st.rec} 🪖/мес) · военные заводы ${st.mil} ур. (+${ochk(st.pts)}/мес → ${MILQ[milKind(P)].name.toLowerCase()})${st.mil ? ` · техника дешевле на ${Math.round((1 - milDisc(P)) * 100)}%` : ''}</span><button class="btn small" id="mMil">Открыть (K)</button></div>`; })()}
+      <div class="mil-sum"><span>🚀 <b>Удары и ПВО:</b> ракеты ${fmt(N.msl || 0)} · дроны ${fmt(N.drn || 0)} · ПВО ${adOf(P)} (сбивает ${pct(icpt(P, 'msl'))} ракет)</span><button class="btn small" id="mStr">Открыть (U)</button></div>
       <h3 class="arm-h">Приказы армии</h3>
       <div class="ord-grid">
         <button class="dbtn" data-ord="border"><b>🛡 На рубеж</b><small>Войска из тыла идут к границе с врагом</small></button>
@@ -7641,7 +8082,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       <h3 class="arm-h">Генералы (${(S.gens || []).length}/${GEN_MAX})</h3>${gens}
       <div class="gen-hire">${Object.entries(GEN_KINDS).map(([k, v]) => `<button class="dbtn" data-hire="${k}" ${canHire ? '' : 'disabled'}><b>${v.ico} ${v.name}</b><small>${v.desc} · ${genCost()} 💰</small></button>`).join('')}</div>
       <p class="hint">Генерал атаки или натиска ведёт штурм (выбирается внизу). Генерала обороны назначают на свою территорию или занятый сектор. С победами генералы растут до ★★★.</p>
-      <div class="btns"><button class="btn primary" id="mOk">Готово</button></div>`, { '#mOk': () => { closeModal(); render(); }, '#mMil': showMil }, { wide: true });
+      <div class="btns"><button class="btn primary" id="mOk">Готово</button></div>`, { '#mOk': () => { closeModal(); render(); }, '#mMil': showMil, '#mStr': showStrikes }, { wide: true });
     modalCard.querySelectorAll('[data-buy]').forEach(b => {
       b.onclick = () => {
         const key = b.dataset.buy, k = +b.dataset.n;
@@ -7923,6 +8364,102 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     SFX.play('click');
     toast(`⚙ Военные заводы теперь выпускают: ${MILQ[k].name.toLowerCase()}`);
     save();
+  }
+
+  // ---------- ключевые объекты: панель, удары, ремонт; окно «Удары и ПВО» (U) ----------
+  const pct = v => Math.round(v * 100) + '%';
+  const hpBar = hp => `<span class="ahp"><i style="width:${Math.round(hp)}%" class="${hp < 35 ? 'lo' : hp < 70 ? 'mid' : ''}"></i></span>`;
+  const astStars = a => '★'.repeat(a.lv);
+  function assetPanel(a) {
+    const P = S.player, h = astHolder(a), hp = astHp(a), K = ASSET_K[a.k], mine = h === P;
+    let html = `<button class="pclose" data-close title="Закрыть (Esc)">✕</button>
+      <h2>${K.ico} ${esc(a.n)}</h2><div class="owner">${flagImg(h, 's')}${esc(nName(h))} · ${esc(K.name)} <span class="stars">${astStars(a)}</span>${h !== S.terr[a.t].owner ? ' · занят' : ''}</div>
+      <div class="stats">${statBox('⚙ Мощность', Math.round(hp) + '%')}${statBox('💰 Даёт', '+' + fmt1(astVal(a)) + '/мес')}${K.res ? statBox(RES[K.res].ico + ' ' + RES[K.res].name, '+' + fmt1(ASSET_RES[a.lv] * hp / 100) + '/мес') : statBox('🗺 Земля', esc(T[a.t].name))}${statBox('🛡 ПВО страны', adOf(h))}</div>
+      <div class="box">${hpBar(hp)}<p class="hint">Ключевой объект: ${pct(a.sh)} дохода страны «${esc(T[a.t].name)}»${K.res ? ` и ${RES[K.res].name.toLowerCase()}` : ''}. Удары ракет и дронов снижают мощность — хозяин сразу теряет деньги и недополучает доход. Объект чинится сам (+2% в день). Кто захватит клетку — тот и получает доход.</p></div>`;
+    if (mine) html += repairBox(a);
+    else if (atWar(P, h)) html += strikeBox(a);
+    else html += `<div class="box"><p class="hint">Бить можно только по объектам тех, с кем война.</p><div class="btns"><button class="btn small" data-strikes="1">🚀 Удары и ПВО (U)</button></div></div>`;
+    return html;
+  }
+  function repairBox(a) {
+    const hp = astHp(a);
+    if (hp >= 100) return `<div class="box"><p class="hint">Объект цел. Защищает его ПВО страны: сейчас ${adOf(S.player)} батарей — сбивают ${pct(icpt(S.player, 'msl'))} ракет и ${pct(icpt(S.player, 'drn'))} дронов.</p><div class="btns"><button class="btn small" data-strikes="1">🛡 Купить ПВО (U)</button></div></div>`;
+    const need = repairNeed(a), c = costOf(S.player, need);
+    return `<div class="box"><h3>🔧 Ремонт</h3><p class="hint">Сам починится за ${Math.ceil((100 - hp) / 2)} дн. Можно сразу:</p>
+      <div class="btns"><button class="btn primary" data-rep="${a.id}" title="Нужно: ${need.money}💰 ${needStr(need)}" ${S.nations[S.player].money >= c.money ? '' : 'disabled'}>🔧 Починить · ${fmt(c.money)} 💰</button></div></div>`;
+  }
+  // кнопки залпа по вражескому объекту
+  function strikeBox(a, compact) {
+    const P = S.player, N = S.nations[P], h = astHolder(a), pl = launchPt(P, a);
+    const inM = !!pl && pl.d <= MSL_RANGE, inD = !!pl && pl.d <= DRN_RANGE;
+    const pm = icpt(h, 'msl'), pd = icpt(h, 'drn'), hp = astHp(a);
+    const gain = (dmg, p) => (1 - p) * a.v * Math.min(dmg, hp) / 100 * HIT_LOSS;   // сколько враг потеряет за один снаряд, в среднем
+    const btn = (k, n) => {
+      const have = k === 'msl' ? N.msl || 0 : N.drn || 0, ok = (k === 'msl' ? inM : inD) && have >= n;
+      return `<button class="btn small danger" data-sk="${k}" data-n="${n}" data-aid="${a.id}" ${ok ? '' : 'disabled'}>${k === 'msl' ? '🚀' : '🛩'} ×${n}</button>`;
+    };
+    const far = !pl ? 'не откуда запускать' : !inD && !inM ? `слишком далеко (${strikeKm(pl.d)} км)` : !inD ? `дроны не долетят (${strikeKm(pl.d)} км)` : `до цели ${strikeKm(pl.d)} км`;
+    const body = `<div class="sk-row"><span>🚀 Ракеты: <b>${fmt(N.msl || 0)}</b> <small>сбивают ${pct(pm)}</small></span><span class="sk-b">${btn('msl', 1)}${btn('msl', 3)}${btn('msl', 5)}</span></div>
+      <div class="sk-row"><span>🛩 Дроны: <b>${fmt(N.drn || 0)}</b> <small>сбивают ${pct(pd)}</small></span><span class="sk-b">${btn('drn', 5)}${btn('drn', 10)}${btn('drn', 20)}</span></div>
+      <p class="hint">${far}. Долетевшая ракета: −${MSL_DMG}% мощности, дрон: −${DRN_DMG}%. В среднем враг теряет ~${fmt1(gain(MSL_DMG, pm))} 💰 за ракету и ~${fmt1(gain(DRN_DMG, pd))} 💰 за дрон, и ещё недополучает доход, пока не починит.</p>`;
+    if (compact) return body;
+    return `<div class="box"><h3>🎯 Удар</h3>${body}<div class="btns"><button class="btn small" data-strikes="1">🚀 Все цели и арсенал (U)</button></div></div>`;
+  }
+  // объекты в своей земле (вкладка «Хозяйство»)
+  function assetsBox(id) {
+    const list = (ASSETS_OF[id] || []);
+    if (!list.length) return '';
+    return `<div class="box"><h3>🎯 Ключевые объекты</h3>${list.map(a => {
+      const hp = astHp(a), h = astHolder(a);
+      return `<div class="ast-row"><button class="lnk" data-asel="${a.id}">${ASSET_K[a.k].ico} ${esc(a.n)}</button>${h === S.player ? hpBar(hp) + `<span class="hint">+${fmt1(astVal(a))}</span>` : `<span class="hint">занят: ${esc(nName(h))}</span>`}</div>`;
+    }).join('')}<p class="hint">Доход объектов уже в доходе земли. Врагу они — цель для ракет: держите ПВО (U).</p></div>`;
+  }
+  function showStrikes() {
+    if (!S || mode !== 'play' || S.over) return;
+    const P = S.player, N = S.nations[P], wars = warsOf(P);
+    const row = (key, ico, name, have, desc, ks) => `<div class="arm-row"><div class="arm-ico">${ico}</div>
+      <div class="arm-main"><b>${name}: ${fmt(have)}</b><small>${desc}</small></div>
+      <div class="arm-buy">${ks.map(k => { const c = costOf(P, unitNeed(P, key, k)); return `<button class="btn small" data-buy2="${key}" data-n="${k}" title="Нужно: ${c.need.money}💰 ${needStr(c.need)}" ${N.money >= c.money ? '' : 'disabled'}>+${k} · ${fmt(c.money)}💰</button>`; }).join('')}
+        <small class="arm-res">на 1: ${unitNeed(P, key, 1).money}💰 ${needStr(UNIT_NEED[key])}</small></div></div>`;
+    const targets = ASSETS.filter(a => { const h = astHolder(a); return h !== P && wars.includes(h); })
+      .map(a => ({ a, pl: launchPt(P, a) })).sort((x, y) => ((x.pl && x.pl.d <= DRN_RANGE ? 0 : x.pl && x.pl.d <= MSL_RANGE ? 1 : 2) - (y.pl && y.pl.d <= DRN_RANGE ? 0 : y.pl && y.pl.d <= MSL_RANGE ? 1 : 2)) || astVal(y.a) - astVal(x.a));
+    const tRows = targets.slice(0, 60).map(({ a, pl }) => {
+      const h = astHolder(a), inM = pl && pl.d <= MSL_RANGE, inD = pl && pl.d <= DRN_RANGE;
+      const b = (k, n) => `<button class="btn small danger" data-sk="${k}" data-n="${n}" data-aid="${a.id}" ${(k === 'msl' ? inM && (N.msl || 0) >= n : inD && (N.drn || 0) >= n) ? '' : 'disabled'}>${k === 'msl' ? '🚀' : '🛩'}${n}</button>`;
+      return `<div class="tg-row">${flagImg(h, 's')}<button class="lnk nm" data-asel="${a.id}">${ASSET_K[a.k].ico} ${esc(a.n)}</button>${hpBar(astHp(a))}<span class="hint">+${fmt1(astVal(a))}/мес · ПВО ${adOf(h)}${pl ? ` · ${strikeKm(pl.d)} км` : ''}</span><span class="sk-b">${b('msl', 1)}${b('msl', 3)}${b('drn', 5)}${b('drn', 10)}</span></div>`;
+    }).join('');
+    const mine = ASSETS.filter(a => astHolder(a) === P);
+    const mRows = mine.map(a => {
+      const hp = astHp(a), c = hp < 100 ? costOf(P, repairNeed(a)) : null;
+      return `<div class="tg-row mine">${flagImg(a.t, 's')}<button class="lnk nm" data-asel="${a.id}">${ASSET_K[a.k].ico} ${esc(a.n)}</button>${hpBar(hp)}<span class="hint">+${fmt1(astVal(a))}/мес</span><span class="sk-b">${c ? `<button class="btn small primary" data-rep="${a.id}" ${N.money >= c.money ? '' : 'disabled'}>🔧 ${fmt(c.money)}💰</button>` : '<span class="hint">цел</span>'}</span></div>`;
+    }).join('');
+    showModal(`<h2>🚀 Удары и ПВО</h2><p class="hint">Казна: <b>${fmt(N.money)}</b> 💰. Ракеты и дроны бьют по ключевым объектам врага — шахтам, нефти, портам, заводам: враг сразу теряет деньги и доход, пока не починит. Ракеты летят до ~${MSL_RANGE * KM_PER} км, дроны — до ~${DRN_RANGE * KM_PER} км от ваших земель.</p>
+      ${N.dbt ? `<p class="hint warn-line">🔥 Счёт за разрушения: <b>${fmt(Math.ceil(N.dbt))}</b> 💰 — гасится половиной месячного дохода.</p>` : ''}
+      ${row('msl', '🚀', 'Ракеты', N.msl || 0, `−${MSL_DMG}% мощности за попадание, далеко и сильно. ПВО врага сбивает до 70%.`, [1, 5, 10])}
+      ${row('drn', '🛩', 'Дроны', N.drn || 0, `−${DRN_DMG}% мощности, дёшево. ПВО сбивает их легче (до 80%).`, [5, 10, 20])}
+      ${row('ad', '🛡', 'ПВО', adOf(P), `Над нашей страной сбивает ${pct(icpt(P, 'msl'))} ракет и ${pct(icpt(P, 'drn'))} дронов, и чаще сбивает вражеские самолёты.`, [1, 5, 10])}
+      <h3 class="arm-h">🎯 Цели${targets.length ? ` (${targets.length})` : ''}</h3>
+      ${wars.length ? (tRows ? `<div class="fac-list tg-list">${tRows}</div>` : '<p class="hint">У врагов нет ключевых объектов.</p>') : '<p class="hint">Сейчас ни с кем нет войны — целей нет.</p>'}
+      <h3 class="arm-h">🏭 Наши объекты${mine.length ? ` (${mine.length})` : ''}</h3>
+      ${mRows ? `<div class="fac-list tg-list">${mRows}</div>` : '<p class="hint">Своих ключевых объектов нет — их можно захватить.</p>'}
+      <p class="hint">Военные заводы тоже умеют выпускать ракеты, дроны и ПВО — клавиша K.</p>
+      <div class="btns"><button class="btn" id="mMil2">⚙ Военные заводы (K)</button><button class="btn primary" id="mOk">Готово</button></div>`, { '#mOk': () => { closeModal(); render(); }, '#mMil2': showMil }, { wide: true });
+    const keep = () => [...modalCard.querySelectorAll('.tg-list')].map(l => l.scrollTop);
+    const back = tops => modalCard.querySelectorAll('.tg-list').forEach((l, i) => { l.scrollTop = tops[i] || 0; });
+    modalCard.querySelectorAll('[data-buy2]').forEach(b => {
+      b.onclick = () => {
+        const key = b.dataset.buy2, k = +b.dataset.n;
+        if (!payCost(P, costOf(P, unitNeed(P, key, k)))) return;
+        N[key] = (N[key] || 0) + k;
+        SFX.play('coin');
+        const t = keep(); save(); showStrikes(); back(t);
+      };
+    });
+    modalCard.querySelectorAll('[data-sk]').forEach(b => {
+      b.onclick = () => { const a = ASSET_BY[b.dataset.aid]; closeModal(); selectAsset(a); playerStrike(a, b.dataset.sk === 'msl' ? +b.dataset.n : 0, b.dataset.sk === 'drn' ? +b.dataset.n : 0); };
+    });
+    modalCard.querySelectorAll('[data-rep]').forEach(b => { b.onclick = () => { const t = keep(); if (repairAsset(ASSET_BY[b.dataset.rep])) { showStrikes(); back(t); } }; });
+    modalCard.querySelectorAll('[data-asel]').forEach(b => { b.onclick = () => { const a = ASSET_BY[b.dataset.asel]; closeModal(); selectAsset(a); focusOn(a.t); }; });
   }
 
   function showEconomy() {
@@ -8456,6 +8993,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     setMeColor(S.nations[S.player].color);
     mode = 'play';
     ui.sel = ui.target = ui.src = ui.pick = null;
+    ui.asset = null; strikeClear();
     ui.draw = false; ui.found = false; ui.cells = {}; ui.lassos = [];
     offerQueue.length = 0; alerts.length = 0;
     EV = [];
@@ -8487,7 +9025,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   $('#search').addEventListener('input', renderNationList);
   $('#lbNew').onclick = () => toStart();
   $('#lbRules').onclick = () => showModal(RULES.replace('В бой!', 'Понятно'), { '#mOk': closeModal });
-  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.6</h2><ul class="news-list">
+  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.7</h2><ul class="news-list">
+      <li><b>🎯 Ключевые объекты:</b> у стран появились настоящие «сокровища» на своих местах — шахты Донбасса и Рура, нефть Сибири, Аравии и Техаса, НПЗ, порты Роттердама и Шанхая, АЭС, заводы чипов Тайваня — всего больше сотни. Они дают заметную часть дохода и ресурсы. Захватил клетку объекта — его доход твой.</li>
+      <li><b>🚀 Ракеты и 🛩 дроны:</b> в войну кликни по значку вражеского объекта (или клавиша U) и дай залп. Ракеты летят далеко и бьют сильно, дроны — дёшево и ближе. Видно, как они летят, как их сбивают и как горит цель. Враг сразу теряет деньги и доход, пока не починит.</li>
+      <li><b>🛡 ПВО:</b> батареи ПВО сбивают вражеские ракеты, дроны и самолёты. Компьютер тоже держит ПВО и тоже бьёт по вашим объектам — чините их сразу (🔧) или ждите, пока починятся сами.</li>
       <li><b>⚙ Военная промышленность:</b> у своей страны новая вкладка «Военное» (и клавиша K). 🪖 Казармы каждый месяц бесплатно дают новобранцев и прибавляют резерв. ⚙ Военные заводы сами выпускают технику, которую ты выбрал, — танки, батареи, самолёты или корабли — и делают покупку техники дешевле. Компьютер тоже их строит.</li>
       <li><b>🤖 Автофронт:</b> включи — и фронт сам будет двигаться там, где наших больше, без штурма. Крупные города он обходит: их бери «Штурмом».</li>
       <li><b>⭕ Котлы:</b> окружай города и группировки. Отрезанные без снабжения тают и сдаются, но могут прорваться. Попали в котёл свои — прорывайся штурмом.</li>
@@ -8671,6 +9212,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       else if (e.code === 'KeyT') showTech();
       else if (e.code === 'KeyQ') showArmy();
       else if (e.code === 'KeyK') showMil();
+      else if (e.code === 'KeyU') showStrikes();
       else if (e.code === 'KeyF') setDraw(!ui.draw);
       else if (e.code === 'KeyV') bombGo();
       else if (e.code === 'KeyH') goHome();
@@ -8704,7 +9246,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     showEconomy, showTech, startTech, buildFactory, monthEvents, EVENTS, TECHS, tInc, facCost, techCost, atkMul, SFX, offerQueue, showOffers,
     showMarket, showCourse, prodOf, resNet, costOf, unitNeed, COURSES, tradeRes, buyFrom, buildMills,
     showNations, showRank, rankData, setMapMode, renderNav, goFront, labels, LBL,
-    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _a: { autoFront, autoBand, findPockets, pocketTick, toggleAuto }, _m: { milStats, buildMil, milMonth, milProduce, showMil, milBuildTick, barRec, milPts, barNeed, milNeed, setMilQ, aiMil, milDisc, regionTaken, manpower, unitNeed, ownPanel }, _c: { SETS, SET_AT, SETS_OF, cityAt, selectCity, cityUp, cityStrike, cityInc, setHolder, setDef, get hits() { return TOWN_HITS; } }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
+    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _a: { autoFront, autoBand, findPockets, pocketTick, toggleAuto }, _m: { milStats, buildMil, milMonth, milProduce, showMil, milBuildTick, barRec, milPts, barNeed, milNeed, setMilQ, aiMil, milDisc, regionTaken, manpower, unitNeed, ownPanel }, _s: { ASSETS, ASSET_BY, assetInc, astHp, astHolder, strikeAsset, strikeHit, icpt, launchPt, selectAsset, showStrikes, strikeClear, repairAsset, aiStrikes, cxy, save, get STRIKES() { return STRIKES; } }, _c: { SETS, SET_AT, SETS_OF, cityAt, selectCity, cityUp, cityStrike, cityInc, setHolder, setDef, get hits() { return TOWN_HITS; } }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
 
   buildMap();
   toLobby();
