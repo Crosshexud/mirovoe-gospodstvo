@@ -295,8 +295,8 @@ footer a:hover { color: var(--text); }
           </a>
           <a class="btn-2" href="play.html">▶ Играть в браузере</a>
         </div>
-        <p class="meta rise" style="animation-delay:.65s">Версия <span data-auto="version">0.9.1</span> · Windows 10 и 11 · без установки, просто запусти</p>
-        <p class="news rise" style="animation-delay:.75s"><b>Новое в <span data-auto="version">0.9.1</span>:</b> живой фронт — линия ползёт плавно, вдоль неё флажки и числа войск; карта двигается на WASD</p>
+        <p class="meta rise" style="animation-delay:.65s">Версия <span data-auto="version">0.9.2</span> · Windows 10 и 11 · без установки, просто запусти</p>
+        <p class="news rise" style="animation-delay:.75s"><b>Новое в <span data-auto="version">0.9.2</span>:</b> бомбардировка — самолёты пролетают над целью, сбрасывают бомбы, и штурм становится на 20% сильнее; живой фронт с флажками и числами войск; карта на WASD</p>
       </div>
       <div class="shot-main">
         <div class="shot-tilt" id="tilt"><img src="img/front.jpg" alt="Германия наступает на Польшу: светящаяся линия фронта изгибается, по обе стороны — флажки стран и числа войск, над значками всплывают потери" width="1600" height="900" fetchpriority="high"></div>
@@ -325,6 +325,7 @@ footer a:hover { color: var(--text); }
       <div class="gallery reveal-x">
         <div class="strip" id="strip" tabindex="0" aria-label="Скриншоты игры, листаются стрелками">
           <figure><button class="shot-btn" type="button"><img src="img/front.jpg" alt="Живой фронт" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>Живой фронт.</b> Линия ползёт плавно и изгибается, по обе стороны — флажки стран и числа войск. Потери всплывают красным, подкрепления — зелёным.</figcaption></figure>
+          <figure><button class="shot-btn" type="button"><img src="img/bomb.jpg" alt="Бомбардировка" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>Бомбардировка.</b> Закрась цель — бомбардировщики пролетят над ней клином и сбросят бомбы. Потом 10 дней штурм там на 20% сильнее.</figcaption></figure>
           <figure><button class="shot-btn" type="button"><img src="img/night.jpg" alt="Ночная карта" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>Ночная карта.</b> Тёмные страны, тысячи огней городов, враги — бордовые, фронт светится.</figcaption></figure>
           <figure><button class="shot-btn" type="button"><img src="img/world.jpg" alt="Весь мир" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>Весь мир.</b> Все войны видно сразу: чужие фронты тусклее, твои — ярче.</figcaption></figure>
           <figure><button class="shot-btn" type="button"><img src="img/alert.jpg" alt="Окно тревоги" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>На вас напали!</b> Игра встаёт на паузу и показывает, кто напал и сколько у него войск у границы.</figcaption></figure>
@@ -351,7 +352,7 @@ footer a:hover { color: var(--text); }
       </div>
       <div class="features" id="feats">
         <div class="feat reveal"><h3><i>⚔</i>Фронт, а не клетки</h3><p>Закрась кусок вражеской земли мышкой или пальцем, нажми «Штурм» — и фронт плавно поползёт внутрь. Вдоль линии — флажки и числа войск обеих сторон. Бой идёт несколько дней и может выдохнуться.</p></div>
-        <div class="feat reveal" style="--d:80ms"><h3><i>🎯</i>Армия и приказы</h3><p>Пехота, танки, артиллерия, авиация, флот и генералы. Приказы «На рубеж» и «Высадка», стойка «Наступление» или «Оборона».</p></div>
+        <div class="feat reveal" style="--d:80ms"><h3><i>🎯</i>Армия и приказы</h3><p>Пехота, танки, артиллерия, авиация, флот и генералы. Бомбардировка перед штурмом — +20% к атаке. Приказы «На рубеж» и «Высадка», стойка «Наступление» или «Оборона».</p></div>
         <div class="feat reveal" style="--d:160ms"><h3><i>🏭</i>Экономика</h3><p>Заводы, свои города, железо, уголь, нефть, каучук и сталь. Рынок с ценами и торговые пути с другими странами.</p></div>
         <div class="feat reveal" style="--d:80ms"><h3><i>🤝</i>Дипломатия</h3><p>Союзы, пакты, подарки, ультиматумы и мир. Союзники вступают в твои войны, а разведка предупредит, если сосед готовит удар.</p></div>
         <div class="feat reveal" style="--d:160ms"><h3><i>🏛</i>Новые государства</h3><p>Присоединяй захваченное, следи за недовольством и бунтами. Собери обе Кореи или всю Скандинавию — и провозгласи новую страну.</p></div>
@@ -381,7 +382,7 @@ footer a:hover { color: var(--text); }
             <dt>Движок</dt><dd>WebView2 — уже встроен в Windows 10 и 11. Если игра не открылась, поставь его с <a href="https://developer.microsoft.com/microsoft-edge/webview2/" target="_blank" rel="noopener">сайта Microsoft</a>.</dd>
             <dt>Без Windows</dt><dd><a href="play.html">играй прямо в браузере</a> — на компьютере или телефоне</dd>
           </dl>
-          <div class="keys"><kbd>WASD</kbd> двигать карту <kbd>Пробел</kbd> пауза <kbd>1</kbd>–<kbd>4</kbd> скорость <kbd>F</kbd> закрасить <kbd>Q</kbd> армия <kbd>L</kbd> ночь/день <kbd>J</kbd> присоединить</div>
+          <div class="keys"><kbd>WASD</kbd> двигать карту <kbd>Пробел</kbd> пауза <kbd>1</kbd>–<kbd>4</kbd> скорость <kbd>F</kbd> закрасить <kbd>V</kbd> бомбить <kbd>Q</kbd> армия <kbd>L</kbd> ночь/день <kbd>J</kbd> присоединить</div>
         </div>
       </div>
     </div>
@@ -419,7 +420,7 @@ footer a:hover { color: var(--text); }
 
 <footer>
   <div class="wrap">
-    <span>Мировое господство · версия <span data-auto="version">0.9.1</span></span>
+    <span>Мировое господство · версия <span data-auto="version">0.9.2</span></span>
     <span>Карта — Natural Earth, флаги — flag-icons · <a href="https://github.com/Crosshexud/mirovoe-gospodstvo" target="_blank" rel="noopener">GitHub</a></span>
   </div>
 </footer>
