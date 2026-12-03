@@ -985,6 +985,18 @@ table.mk td.pr { display: table-cell; }
 .city-up:first-of-type { border-top: 0; }
 .city-up b { display: block; }
 .city-up small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
+/* автофронт и котлы */
+.ab-top { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.btn.auto-btn.on { border-color: #6ee7b7; background: linear-gradient(180deg, #1f4a3a, #163528); color: #d9fbe9; box-shadow: 0 0 0 1px rgba(110, 231, 183, 0.25); }
+.pk { pointer-events: none; }
+.pk-bg { fill: rgba(9, 13, 19, 0.88); stroke-width: 1.4px; }
+.pk-e .pk-bg { stroke: #f5c542; }
+.pk-p .pk-bg { stroke: #ff6b52; }
+.pk-t { fill: #f2f4f6; font: 700 11px var(--font); }
+.front.pocket { grid-template-columns: 1fr auto; }
+.front.pocket .fr-d { white-space: nowrap; }
+.front.pocket .fr-name { color: #f5c542; }
+.front.pocket.def .fr-name { color: #ff8a70; }
 
 </style>
 </head>
@@ -1086,7 +1098,7 @@ table.mk td.pr { display: table-cell; }
 
   <div id="actionBar" hidden>
     <div class="ab-card">
-      <button class="btn" id="drawBtn">✏️ Закрасить для штурма</button>
+      <div class="ab-top"><button class="btn" id="drawBtn">✏️ Закрасить для штурма</button><button class="btn auto-btn" id="autoBtn">🤖 Автофронт</button></div>
       <div class="ab-more" hidden>
         <div id="drawInfo"></div>
         <div class="ab-row">
@@ -1158,7 +1170,7 @@ table.mk td.pr { display: table-cell; }
         <button class="lb-btn" id="lbNews"><i>✨</i>Что нового</button>
       </div>
     </div>
-    <div class="lb-foot"><span>Версия 0.9.4 · тысячи городов: ВВП и оборона, реализм, бомбардировка</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
+    <div class="lb-foot"><span>Версия 0.9.5 · автофронт и котлы, тысячи городов, реализм</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
   </div>
 
   <div id="modal" hidden><div class="card" id="modalCard"></div></div>
@@ -1784,7 +1796,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
 
   function makeState(playerId) {
     const st = { v: 2, day: 0, turn: 1, player: playerId, nations: {}, terr: {}, log: [], over: null, battles: [], marches: [], occ: {}, gens: [], nextId: 1, towns: [], townV: 0,
-      tech: { done: [], cur: null, left: 0, total: 0, paid: 0 }, evNext: 80, world: { crisis: 0, boom: 0 }, bomb: {}, city: {},
+      tech: { done: [], cur: null, left: 0, total: 0, paid: 0 }, evNext: 80, world: { crisis: 0, boom: 0 }, bomb: {}, city: {}, auto: false, pk: [],
       market: Object.fromEntries(RES_IDS.map(r => [r, RES[r].base])), mh: {}, course: { goals: [], prog: {}, pts: {}, nodes: [] } };
     const colors = genColors(playerId);
     NATION_IDS.forEach(nid => {
@@ -2266,6 +2278,183 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   const popSlow = id => 1 + 0.25 * Math.log10(1 + Math.max(0, T[id].pop) / 1e6);
   const regionDepth = b => { const od = ODIST.get(visOrder(b.src, b.dst)); return od && od.length ? od[od.length - 1] - od[0] : 0; };
 
+  // ---------- автофронт ----------
+  // Включён — каждые 3 дня там, где наших больше, фронт сам откусывает у врага полосу в 1–2 клетки.
+  // Крупные и укреплённые города он не берёт, а обтекает — их берут «Штурмом». Так и получаются котлы.
+  const holderAt = (id, ci) => { const o = S.occ[id]; return o && occSet(id).has(ci) ? o.o : S.terr[id].owner; };
+  const cellHolder = ci => { const r = cellReg[ci]; return r < 0 ? null : holderAt(IDS[r], ci); };
+  const AUTO_MAX = 4;   // сколько участков автофронт двигает одновременно
+  const autoSkip = (ci, E) => { const s = zoneSet(ci); return !!s && setHolder(s) === E && (s.tier >= 4 || setDef(s) >= 2); };
+  function autoBand(R) {
+    const P = S.player, ri = T[R].i, taken = occSet(R), E = owner(R);
+    const ring = new Set();
+    for (const ci of T[R].cl) if (!taken.has(ci) && nb4(ci).some(n => cellHolder(n) === P)) ring.add(ci);
+    const band = new Set(ring);
+    for (const ci of ring) for (const n of nb4(ci)) if (cellReg[n] === ri && !taken.has(n)) band.add(n);
+    let cells = [...band].filter(ci => !autoSkip(ci, E));
+    const cities = [...new Set([...band].filter(ci => autoSkip(ci, E)).map(ci => zoneSet(ci).n))];
+    if (cells.length > 160) cells = orderByDist(cells, playerFrontPts(R)).slice(0, 160);
+    return { cells, cities };
+  }
+  function autoFront() {
+    const P = S.player;
+    if (!S.auto || S.over || S.day % 3) return;
+    let active = S.battles.filter(b => b.a === P && b.auto).length;
+    for (const R of IDS) {
+      if (active >= AUTO_MAX) break;
+      if (!strikeable(R) || S.battles.some(b => b.a === P && b.dst === R)) continue;
+      const { cells: band, cities } = autoBand(R);
+      if (!band.length) {
+        // дальше только крупные города — подсказать один раз
+        if (cities.length && !(ui.autoNote || (ui.autoNote = {}))[R]) {
+          ui.autoNote[R] = 1;
+          note('good', `🤖 Автофронт упёрся в крупные города: ${cities.slice(0, 3).join(', ')} — бери их «Штурмом» (кликни по городу)`, { toast: true, id: R });
+        }
+        continue;
+      }
+      const need = Math.ceil(engaged(R, band.length) * 1.5) + 2;
+      const o = S.occ[R];
+      let src = null, n = 0;
+      if (o && o.o === P && o.t - 1 >= need) { src = '@'; n = Math.min(o.t - 1, Math.ceil(need * 1.3)); }
+      else {
+        let best = null;
+        for (const a of T[R].adj) if (owner(a) === P && !T[a].seaAdj.has(R) && (!best || avail(a) > avail(best))) best = a;
+        const can = best ? Math.floor(avail(best) * 0.4) : 0;   // тыл не оголяем: не больше 40% свободных войск
+        if (can >= need) { src = best; n = Math.min(can, Math.ceil(need * 1.3)); }
+      }
+      if (!src) continue;
+      const b = startSector(src, R, n, band);
+      if (b) { b.auto = 1; active++; }
+    }
+  }
+  function toggleAuto() {
+    if (!S || mode !== 'play') return;
+    S.auto = !S.auto;
+    toast(S.auto ? '🤖 Автофронт включён: где наших больше, фронт сам двигается каждые 3 дня. Крупные города обходит — их бери «Штурмом»' : '🤖 Автофронт выключен', S.auto ? 'good' : '');
+    save(); render();
+  }
+
+  // ---------- котлы ----------
+  // Кусок земли, отрезанный от своих, от соседей, которые с хозяином не воюют, и от моря (если нет флота), — котёл. Войска там без снабжения тают
+  // и через несколько дней сдаются; большой или укреплённый город держится дольше. Окружённый враг может прорваться,
+  // а наших в котле выручает только штурм, который снова соединит их со своими.
+  function comps(cells, inSet) {
+    const seen = new Set(), out = [];
+    for (const c0 of cells) {
+      if (seen.has(c0)) continue;
+      const comp = [c0];
+      seen.add(c0);
+      for (let i = 0; i < comp.length; i++) for (const n of nb4(comp[i])) if (!seen.has(n) && inSet(n)) { seen.add(n); comp.push(n); }
+      out.push(comp);
+    }
+    return out;
+  }
+  function supplied(comp, R, nid) {
+    const ri = T[R].i, navy = (S.nations[nid].navy || 0) > 0;
+    for (const ci of comp) {
+      for (const n of nb4(ci)) {
+        const r = cellReg[n];
+        if (r < 0) { if (navy) return true; continue; }
+        if (r === ri) continue;
+        const h = cellHolder(n);
+        if (h === nid || !atWar(nid, h)) return true;   // своя земля или соседи, которые с ним не воюют, — снабжение идёт
+      }
+    }
+    return false;
+  }
+  // главный город котла (для новостей) и сколько дней котёл держится
+  function pocketCity(cells) { let best = null; for (const ci of cells) { const s = SET_AT.get(ci); if (s && (!best || s.p > best.p)) best = s; } return best; }
+  function pocketHold(cells) {
+    let t = 0, d = 0;
+    for (const ci of cells) { const s = SET_AT.get(ci); if (s) { t = Math.max(t, s.tier); d = Math.max(d, setDef(s)); } }
+    return 5 + 3 * t + 3 * d + Math.floor(cells.length / 8);
+  }
+  const pocketName = pk => { const s = pocketCity(pk.cells); return s ? s.n : T[pk.R].name; };
+  function findPockets() {
+    const P = S.player, out = [];
+    for (const R in S.occ) {
+      const o = S.occ[R];
+      if (o.o !== P || !o.c.length) continue;
+      const E = owner(R), taken = occSet(R), ri = T[R].i;
+      const free = T[R].cl.filter(ci => !taken.has(ci));
+      if (free.length) {
+        for (const c of comps(free, n => cellReg[n] === ri && !taken.has(n))) if (!supplied(c, R, E)) out.push({ R, side: 'E', cells: c });
+      }
+      for (const c of comps(o.c, n => cellReg[n] === ri && taken.has(n))) if (!supplied(c, R, P)) out.push({ R, side: 'P', cells: c });
+    }
+    return out;
+  }
+  // котёл врага пал: окружённые сдались, земля — наша
+  function pocketFall(pk) {
+    const R = pk.R, D = S.terr[R], o = S.occ[R], E = owner(R);
+    const enc = Math.round(D.troops * pk.cells.length / Math.max(1, T[R].N - o.c.length));
+    D.troops = Math.max(0, D.troops - enc);
+    const edge = [];
+    for (const ci of pk.cells) for (const n of nb4(ci)) if (cellHolder(n) === S.player) edge.push(cxy(n));
+    const ord = orderByDist(pk.cells, edge);
+    addSweep(R, ord, landColor(E), 1800, ODIST.get(ord));
+    for (const ci of ord) occupyCell(R, ci);
+    o.t += Math.round(enc * 0.1);   // часть оружия и людей переходит к нам
+    note('good', `⭕ Котёл «${pocketName(pk)}» пал: сдались ${fmt(enc)} дивизий`, { toast: true, id: R, sfx: 'win' });
+    notifyReady(R);
+  }
+  // убрать наши клетки из занятой земли (котёл наших сдался или враг прорвался)
+  function unoccupy(R, cells, by) {
+    const o = S.occ[R];
+    if (!o) return;
+    const rm = new Set(cells), set = occSet(R);
+    addSweep(R, cells.slice(), occFill(o.o), 1300);
+    for (const ci of cells) { set.delete(ci); const s = SET_AT.get(ci); if (s) cityTaken(s, by, o.o); }
+    o.c = o.c.filter(ci => !rm.has(ci));
+    if (!o.c.length) dropOcc(R);
+  }
+  // прорыв окружения: наши клетки между котлом и остальной землёй врага (не дальше 2 клеток от того и другого)
+  function breakout(pk) {
+    const R = pk.R, o = S.occ[R], ri = T[R].i, taken = occSet(R), inPk = new Set(pk.cells);
+    const near = (ci, test) => { const c0 = ci % COLS, r0 = (ci - c0) / COLS; for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) { const r = r0 + dr, c = c0 + dc; if (r < 0 || c < 0 || r >= ROWS || c >= COLS) continue; const n = r * COLS + c; if (cellReg[n] === ri && test(n)) return true; } return false; };
+    const gap = o.c.filter(ci => near(ci, n => inPk.has(n)) && near(ci, n => !taken.has(n) && !inPk.has(n)));
+    if (!gap.length) return false;
+    const [px, py] = pk.cells.map(cxy).reduce((a, q) => [a[0] + q[0], a[1] + q[1]], [0, 0]).map(v => v / pk.cells.length);
+    gap.sort((a, b) => { const [ax, ay] = cxy(a), [bx, by] = cxy(b); return (ax - px) ** 2 + (ay - py) ** 2 - ((bx - px) ** 2 + (by - py) ** 2); });
+    unoccupy(R, gap.slice(0, 8), owner(R));
+    if (S.occ[R]) S.occ[R].t = Math.max(1, S.occ[R].t - Math.round(pk.n * 0.3));
+    note('bad', `💥 Окружение прорвано: «${pocketName(pk)}» — враг (${nName(owner(R))}) пробился к своим`, { toast: true, id: R });
+    return true;
+  }
+  // каждый день: найти котлы, голод, прорывы, сдача
+  function pocketTick() {
+    const P = S.player, old = S.pk || [], next = [];
+    for (const pk of findPockets()) {
+      const R = pk.R, o = S.occ[R], D = S.terr[R];
+      if (!o) continue;
+      const set = new Set(pk.cells);
+      const prev = old.find(q => q.R === R && q.side === pk.side && q.cells.some(ci => set.has(ci)));
+      pk.since = prev ? prev.since : S.day;
+      pk.hold = pocketHold(pk.cells);
+      if (pk.side === 'E') {
+        const enc = D.troops * pk.cells.length / Math.max(1, T[R].N - o.c.length);
+        pk.n = Math.round(enc);
+        if (!prev && pk.cells.length >= 2) note('good', `⭕ Котёл! «${pocketName(pk)}»: в окружении ~${fmt(pk.n)} дивизий врага — без снабжения сдадутся через ${pk.hold} дн.`, { toast: true, id: R });
+        D.troops -= Math.min(D.troops, Math.round(enc * 0.06 + Math.random() * 0.5));   // голод, нет патронов
+        if (enc >= 4 && Math.random() < 0.1 * clamp(enc / (o.t * 0.5 + 1), 0, 2) && breakout(Object.assign(pk, { n: Math.round(enc) }))) continue;
+        if (S.day - pk.since >= pk.hold || enc < 0.5) { pocketFall(pk); continue; }
+      } else {
+        const enc = o.t * pk.cells.length / Math.max(1, o.c.length);
+        pk.n = Math.round(enc);
+        if (!prev) note('bad', `⚠ Наши в котле: «${pocketName(pk)}» — ~${fmt(pk.n)} дивизий без снабжения. Прорвитесь штурмом, иначе через ${pk.hold} дн. сдадутся`, { toast: true, id: R });
+        o.t -= Math.min(o.t - 1, Math.round(enc * 0.06 + Math.random() * 0.5));
+        if (S.day - pk.since >= pk.hold) {
+          o.t = Math.max(1, o.t - Math.round(enc));
+          unoccupy(R, pk.cells, owner(R));
+          note('bad', `🔥 Наши в котле «${pocketName(pk)}» сдались: ${fmt(Math.round(enc))} дивизий`, { toast: true, id: R, sfx: 'lose' });
+          continue;
+        }
+      }
+      next.push({ R, side: pk.side, cells: pk.cells, since: pk.since, hold: pk.hold, n: pk.n });
+    }
+    S.pk = next;
+  }
+
   // армия: в территориях + в боях + на марше + гарнизоны в захваченных секторах
   function troopsOf(nid) {
     let s = 0;
@@ -2391,6 +2580,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       st.world = Object.assign({ crisis: 0, boom: 0 }, st.world || {});
       st.bomb = st.bomb || {};
       st.city = st.city || {};
+      st.pk = st.pk || [];
       if (st.evNext === undefined) st.evNext = st.day + 60;
       for (const id in st.terr) if (st.terr[id].dig === undefined) st.terr[id].dig = 10;
       for (const b of st.battles) if (!b.kind) { b.kind = 'region'; b.d0 = Math.max(1, st.terr[b.dst].troops + b.att); }
@@ -2999,6 +3189,9 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
         const av = avail(id);
         if (av < 2) break;
         if (S.battles.some(b => b.a === nid && b.dst === e)) continue;
+        // страну, которую уже наполовину занял игрок, не отбирают (иначе его фронт пропадёт целиком) — если с ним не воюют
+        const po = S.occ[e];
+        if (po && po.o === S.player && po.c.length >= T[e].N * 0.25 && !atWar(nid, S.player)) continue;
         const bySea = T[id].seaAdj.has(e);
         if (bySea && N.navy < 1) continue;                  // через море — только с флотом
         const E = S.terr[e].owner;
@@ -3139,6 +3332,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     }
     for (const b of S.battles.slice()) if (S.battles.includes(b)) battleDay(b);
     mobilize();
+    pocketTick();
+    autoFront();
     // окопы: кто не под ударом — день за днём укрепляется (с сапёрами — вдвое быстрее)
     const hit = new Set(S.battles.map(b => b.dst));
     const sap = (cn('army_b2') ? 2 : 1) * (stance() === 'def' ? 2 : 1);
@@ -5391,6 +5586,21 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       t.textContent = '⚔';
     }
     for (const m of S.marches) if (m.owner === P) arrow(sp(m.from), sp(m.to), 'ar-move', 2.4);
+    // котлы: значок посередине — сколько окружено и сколько дней ещё продержатся
+    if (view.k / fitK >= 1.15) {
+      for (const pk of S.pk || []) {
+        let sx = 0, sy = 0;
+        for (const ci of pk.cells) { const [x, y] = cxy(ci); sx += x; sy += y; }
+        const [x, y] = scr(sx / pk.cells.length, sy / pk.cells.length);
+        if (!onScreen(x, y)) continue;
+        const left = Math.max(0, pk.hold - (S.day - pk.since));
+        const g = el('g', { transform: `translate(${x.toFixed(1)},${(y + 16).toFixed(1)})`, class: 'pk ' + (pk.side === 'E' ? 'pk-e' : 'pk-p') }, gBars);
+        const txt = `⭕ ${fmt(pk.n || 0)} див. · ${left} дн.`, w = 16 + txt.length * 6.2;
+        el('rect', { x: -w / 2, y: -10, width: w, height: 20, rx: 10, class: 'pk-bg' }, g);
+        const t = el('text', { x: 0, y: 4.5, class: 'pk-t', 'text-anchor': 'middle' }, g);
+        t.textContent = txt;
+      }
+    }
     renderUnits();
   }
 
@@ -6373,6 +6583,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     svg.classList.toggle('drawmode', ui.draw);
     $('#drawBtn').classList.toggle('on', ui.draw);
     $('#drawBtn').textContent = ui.draw ? '✏️ Рисование включено' : '✏️ Закрасить для штурма';
+    const ab = $('#autoBtn');
+    ab.classList.toggle('on', !!S.auto);
+    ab.textContent = S.auto ? '🤖 Автофронт: вкл' : '🤖 Автофронт';
+    ab.title = S.auto ? 'Фронт сам двигается там, где наших больше (каждые 3 дня). Крупные города обходит — их бери «Штурмом». Нажми, чтобы выключить' : 'Включить автофронт: фронт будет сам двигаться там, где наших больше, без штурма. Крупные города — только штурмом';
     const selIds = Object.keys(ui.cells).filter(id => ui.cells[id].size);
     const active = ui.draw || selIds.length > 0;
     bar.querySelector('.ab-more').hidden = !active;
@@ -7070,9 +7284,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   function renderFronts() {
     const P = S.player;
     const list = S.battles.filter(b => b.a === P || (b.kind === 'region' && owner(b.dst) === P) || (b.kind === 'lib' && S.occ[b.dst] && S.occ[b.dst].o === P));
-    $('#fronts').hidden = !list.length;
-    if (!list.length) return;
-    $('#frontCnt').textContent = list.length;
+    const pks = S.pk || [];
+    $('#fronts').hidden = !list.length && !pks.length;
+    if (!list.length && !pks.length) return;
+    $('#frontCnt').textContent = list.length + pks.length;
     const isDef = b => b.a !== P;
     list.sort((a, b) => isDef(b) - isDef(a));
     $('#frontList').innerHTML = list.slice(0, 8).map(b => {
@@ -7083,9 +7298,11 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       else if (def) { us = S.terr[b.dst].troops; them = b.att; }
       else { us = b.att; them = S.terr[b.dst].troops; }
       const share = Math.round(100 * us / Math.max(1, us + them));
-      return `<button class="front ${def ? 'def' : ''}" data-go="${b.dst}"><span class="fr-name">${def ? '🛡' : '⚔'} ${flagImg(b.dst, 's')}${esc(T[b.dst].name)}</span>
+      return `<button class="front ${def ? 'def' : ''}" data-go="${b.dst}"><span class="fr-name">${def ? '🛡' : b.auto ? '🤖' : '⚔'} ${flagImg(b.dst, 's')}${esc(T[b.dst].name)}</span>
         <span class="fr-bar"><i style="width:${share}%"></i></span><span class="fr-d">${S.day - b.day0} дн.</span></button>`;
-    }).join('') + (list.length > 8 ? `<div class="hint">и ещё ${list.length - 8}</div>` : '');
+    }).join('') + (list.length > 8 ? `<div class="hint">и ещё ${list.length - 8}</div>` : '')
+      + pks.slice(0, 4).map(pk => `<button class="front pocket ${pk.side === 'P' ? 'def' : ''}" data-go="${pk.R}"><span class="fr-name">⭕ ${pk.side === 'P' ? 'Наши в котле' : 'Котёл'}: ${esc(pocketName(pk))}</span>`
+        + `<span class="fr-d">${fmt(pk.n || 0)} див. · ${Math.max(0, pk.hold - (S.day - pk.since))} дн.</span></button>`).join('');
     $('#frontList').querySelectorAll('[data-go]').forEach(b => {
       b.onclick = () => { const id = b.dataset.go; ui.sel = null; ui.draw = false; selectTerr(id); focusOn(id); };
     });
@@ -7226,6 +7443,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     <li>🏛 <b>Присоединение кистью</b> (клавиша J или «Дипломатия» внизу): закрась занятые земли — внизу видны цена, население, недовольство и риск бунтов. Собери все земли, например Корею, — провозгласи новое государство.</li>
     <li>🕊️ <b>Сложность</b> выбирается перед игрой и меняется в ⚙ Настройках: на лёгкой — год мира на старте, соседи нападают реже, оборона сильнее.</li>
     <li>🗺 <b>Нижняя панель:</b> разделы Карта, Экономика, Дипломатия, Армия. В «Карте» — режимы: союзы и войны, доход, ресурсы, рельеф (клавиша M).</li>
+    <li>🤖 <b>Автофронт</b> (кнопка рядом с «Закрасить для штурма»): фронт сам двигается там, где наших больше — каждые 3 дня откусывает полосу земли. Крупные и укреплённые города обходит — их берут «Штурмом».</li>
+    <li>⭕ <b>Котлы:</b> вражеская земля, отрезанная от своих, — котёл. Окружённые без снабжения тают и через несколько дней сдаются (город держится дольше), но могут прорваться. Наших в котле выручает только штурм, который снова соединит их со своими.</li>
     <li>🏙 <b>Города:</b> на карте тысячи городов и посёлков — точка цвета того, кто их держит. Кликни по своему — подними ВВП (доход) и оборону. Укреплённый город фронт огибает, бои в нём тяжелее. Кликни по вражескому во время войны — «Закрасить город для штурма».</li>
     <li>👥 <b>Люди и мобилизация:</b> армия не может быть больше, чем позволяет население (предел — в Штабе), техника тоже нужна с экипажами. На страну напали — она призывает резерв, а у больших стран он огромный. Чем глубже наступаешь в большую страну, тем больше войск теряется в пути, а чтобы удержать захваченную страну, нужен гарнизон.</li>
     <li>✈ <b>Бомбардировка</b> (кнопка рядом со «Штурмом» или клавиша V): закрась цель — свободные самолёты пролетят над ней и сбросят бомбы. Потом ${BOMB_DAYS} дней штурм этих земель на 20% сильнее, а бомбы выбивают немного защитников. Стоит денег и топлива, зенитки иногда сбивают самолёт.</li>
@@ -8040,7 +8259,9 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   $('#search').addEventListener('input', renderNationList);
   $('#lbNew').onclick = () => toStart();
   $('#lbRules').onclick = () => showModal(RULES.replace('В бой!', 'Понятно'), { '#mOk': closeModal });
-  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.4</h2><ul class="news-list">
+  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.5</h2><ul class="news-list">
+      <li><b>🤖 Автофронт:</b> включи — и фронт сам будет двигаться там, где наших больше, без штурма. Крупные города он обходит: их бери «Штурмом».</li>
+      <li><b>⭕ Котлы:</b> окружай города и группировки. Отрезанные без снабжения тают и сдаются, но могут прорваться. Попали в котёл свои — прорывайся штурмом.</li>
       <li><b>🏙 Тысячи городов:</b> на карте больше 7000 городов и посёлков (в Украине — около 50, в России — сотни). Точка показывает, кто держит город. Кликни по своему — подними ВВП и оборону, по вражескому — закрась его для штурма. Укреплённые города фронт огибает, а компьютер тоже их развивает.</li>
       <li><b>👥 Реализм:</b> армия ограничена населением — маленькая богатая страна больше не соберёт войско больше, чем у гиганта. На страну напали — она объявляет мобилизацию и призывает резерв. Глубоко в большой стране войска теряются на снабжении, а чтобы удержать захваченную страну, нужен гарнизон. Компьютер осторожнее нападает на больших.</li>
       <li><b>✈ Бомбардировка:</b> закрась цель и нажми кнопку рядом со «Штурмом» (или V). Бомбардировщики пролетят над картой, сбросят бомбы — и ${BOMB_DAYS} дней штурм этих земель будет на 20% сильнее. Нужны свободные самолёты, деньги и топливо.</li>
@@ -8136,6 +8357,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   $('#drawBtn').onclick = () => setDraw(!ui.draw);
   $('#strikeBtn').onclick = strikeGo;
   $('#bombBtn').onclick = bombGo;
+  $('#autoBtn').onclick = toggleAuto;
   $('#clearBtn').onclick = () => { ui.draw = false; clearStrike(); };
   bar.querySelectorAll('[data-pct]').forEach(b => { b.onclick = () => { ui.pct = +b.dataset.pct; renderActionBar(); }; });
   document.querySelectorAll('[data-speed]').forEach(b => { b.onclick = () => setSpeed(+b.dataset.speed === speed && speed ? 0 : +b.dataset.speed); });
@@ -8252,7 +8474,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     showEconomy, showTech, startTech, buildFactory, monthEvents, EVENTS, TECHS, tInc, facCost, techCost, atkMul, SFX, offerQueue, showOffers,
     showMarket, showCourse, prodOf, resNet, costOf, unitNeed, COURSES, tradeRes, buyFrom, buildMills,
     showNations, showRank, rankData, setMapMode, renderNav, goFront, labels, LBL,
-    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _c: { SETS, SET_AT, SETS_OF, cityAt, selectCity, cityUp, cityStrike, cityInc, setHolder, setDef, get hits() { return TOWN_HITS; } }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
+    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _a: { autoFront, autoBand, findPockets, pocketTick, toggleAuto }, _c: { SETS, SET_AT, SETS_OF, cityAt, selectCity, cityUp, cityStrike, cityInc, setHolder, setDef, get hits() { return TOWN_HITS; } }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
 
   buildMap();
   toLobby();
