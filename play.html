@@ -979,6 +979,7 @@ table.mk td.pr { display: table-cell; }
 @keyframes blFlash { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.5); } }
 @keyframes blFire { 0% { opacity: 0.95; transform: scale(0.4); fill: #fff1b0; } 30% { fill: #ff9a2e; } 100% { opacity: 0; transform: scale(2); fill: #7a2a10; } }
 @keyframes blRing { 0% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(5); } }
+.stat b small { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 3px; }
 
 </style>
 </head>
@@ -1152,7 +1153,7 @@ table.mk td.pr { display: table-cell; }
         <button class="lb-btn" id="lbNews"><i>✨</i>Что нового</button>
       </div>
     </div>
-    <div class="lb-foot"><span>Версия 0.9.2 · бомбардировка, живой фронт с флажками, карта на WASD</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
+    <div class="lb-foot"><span>Версия 0.9.3 · реализм: люди и мобилизация, бомбардировка, живой фронт</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
   </div>
 
   <div id="modal" hidden><div class="card" id="modalCard"></div></div>
@@ -2017,6 +2018,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     const one = costOf(nid, unitNeed(nid, kind, 1)).money;
     let k = Math.floor(budget / Math.max(1, one));
     if (max) k = Math.min(k, max);
+    k = Math.min(k, eqLeft(nid, kind));
     while (k > 0) {
       const c = costOf(nid, unitNeed(nid, kind, k));
       if (c.money <= budget && c.money <= N.money) { payCost(nid, c); N[kind] += k; return; }
@@ -2024,6 +2026,84 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     }
   }
   const popOf = nid => { let s = 0; for (const id of IDS) if (controls(nid, id)) s += T[id].pop * shareOf(nid, id); return s; };
+  // ---------- люди: предел армии, резерв, гарнизон ----------
+  // Деньги покупают оружие, а солдат даёт народ: армия не больше, чем позволяет население.
+  // Своя земля даёт людей полностью, присоединённая чужая — наполовину. Любая страна может вырасти на 40% от армии на старте.
+  function manpower(nid) {
+    let cap = 0, rsv = 0, base = 0;
+    for (const id of IDS) {
+      if (S.terr[id].owner !== nid) continue;
+      const own = T[id].nation === nid, k = own ? 1 : 0.5, w = Math.pow(Math.max(0, T[id].pop) / 1e6, 0.62);
+      cap += k * 5.5 * w;
+      rsv += k * 2.2 * w;
+      if (own) base += T[id].base;
+    }
+    return { cap: Math.round(Math.max(12 + cap, base * 1.4)), rsv: Math.round(4 + rsv) };
+  }
+  const capLeft = nid => Math.max(0, manpower(nid).cap - troopsOf(nid));
+  // резерв для мобилизации (у старых сохранений его ещё нет — тогда полный)
+  const rsvOf = nid => { const N = S.nations[nid]; return N.rsv === undefined ? manpower(nid).rsv : Math.floor(N.rsv); };
+  // экипажи техники тоже из людей: танков и батарей — до трети предела армии, самолётов — до пятой части
+  const EQ_SHARE = { tk: 1 / 3, art: 1 / 3, air: 1 / 5 };
+  const eqLeft = (nid, kind) => (EQ_SHARE[kind] ? Math.max(0, Math.floor(manpower(nid).cap * EQ_SHARE[kind]) - (S.nations[nid][kind] || 0)) : Infinity);
+  // чтобы удержать захваченную страну, нужен гарнизон: чем больше людей, тем больше
+  const holdNeed = id => Math.ceil(2 + Math.pow(Math.max(0, T[id].pop) / 1e6, 0.55));
+  // снабжение: чем глубже в большую страну, тем больше войск отстаёт и гибнет в пути (болезни, партизаны, разбитые дороги)
+  function supplyLoss(b, frac, depth) {
+    if (b.att <= 2) return;
+    const rate = 0.0015 + 0.005 * clamp(frac, 0, 1) * clamp(depth / 250, 0.15, 1.5);
+    const k = Math.min(b.att - 2, Math.floor(b.att * rate + Math.random()));
+    if (k > 0) { b.att -= k; b.aL = (b.aL || 0) + k; }
+  }
+  // мобилизация: на страну напали — она призывает резерв в ту землю, где враг сильнее всего (весь резерв — недели за три);
+  // в мирное время резерв понемногу восстанавливается
+  function mobilize() {
+    const P = S.player, hot = {};
+    for (const b of S.battles) {
+      const o = owner(b.dst);
+      if (b.a === o) continue;
+      if (!hot[o] || b.att > hot[o][1]) hot[o] = [b.dst, b.att];
+    }
+    for (const id in S.occ) { const o = owner(id); if (!hot[o] && S.occ[id].c.length && atWar(o, S.occ[id].o)) hot[o] = [id, 0]; }
+    for (const n of NATION_IDS) {
+      const N = S.nations[n];
+      if (!N.alive) continue;
+      const h = hot[n];
+      if (!h) {
+        if (N.mob) N.mob = 0;
+        if (N.rsv === undefined) N.rsv = manpower(n).rsv;
+        else if (!N.wars.length && S.day % 5 === 0) { const mx = manpower(n).rsv; if (N.rsv < mx) N.rsv = Math.min(mx, N.rsv + mx / 50); }
+        continue;
+      }
+      const mx = manpower(n).rsv;
+      if (N.rsv === undefined) N.rsv = mx;
+      if (N.rsv < 1) continue;
+      const k = Math.min(Math.floor(N.rsv), Math.max(1, Math.round(mx / 20)));
+      N.rsv -= k;
+      S.terr[h[0]].troops += k;
+      if (!N.mob) {
+        N.mob = S.day;
+        if (n === P) note('good', `📣 Мобилизация! На нас напали — резерв идёт в бой: ${T[h[0]].name}. Каждый день +${k} 🪖, в резерве ещё ${fmt(N.rsv)}`, { toast: true, id: h[0] });
+        else if (mx >= 25) note('world', `📣 ${nName(n)} объявляет мобилизацию`, { id: h[0] });
+      }
+    }
+  }
+  // войск хватает, чтобы удержать страну? Нет — ждут подкрепления, а через месяц отходят
+  function tryCapture(b) {
+    if (b.rp < 1) return;
+    const need = holdNeed(b.dst);
+    if (b.att >= need) { capture(b); return; }
+    b.wait = (b.wait || 0) + 1;
+    if (b.wait === 1 && b.a === S.player) note('bad', `⚠ ${T[b.dst].name}: чтобы удержать страну, нужно ${need} дивизий, а в бою ${b.att}. Пришлите подкрепление`, { toast: true, id: b.dst });
+    if (b.wait > 25) {
+      if (b.a === S.player) note('bad', `↩ ${T[b.dst].name}: не хватило войск удержать страну — отходим`, { toast: true, id: b.dst });
+      retreat(b);
+    }
+  }
+  // в населённой стране фронт идёт медленнее: города, сопротивление, партизаны (1 млн — почти как обычно, 100 млн — в полтора раза медленнее)
+  const popSlow = id => 1 + 0.25 * Math.log10(1 + Math.max(0, T[id].pop) / 1e6);
+  const regionDepth = b => { const od = ODIST.get(visOrder(b.src, b.dst)); return od && od.length ? od[od.length - 1] - od[0] : 0; };
+
   // армия: в территориях + в боях + на марше + гарнизоны в захваченных секторах
   function troopsOf(nid) {
     let s = 0;
@@ -2526,6 +2606,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     const D = S.terr[b.dst], P = S.player, nm = T[b.dst].name;
     if (D.owner !== b.eo) { sectorEnd(b); return; }
     b.de = Math.min(b.de, D.troops);
+    supplyLoss(b, b.got / Math.max(1, b.cells.length), b.cd && b.cd.length ? b.cd[b.cd.length - 1] - b.cd[0] : 0);
     if (b.de > 0) {
       const r = attackDay(b, b.de);
       D.troops = Math.max(0, D.troops - (b.de - r.def));
@@ -2538,7 +2619,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     if (cd && cd.length) {
       // по расстоянию: за день войска проходят 1.3–3.2 клетки (смотря какой глубины сектор), без сопротивления —
       // почти вдвое быстрее (преследование). «Разрешённая» глубина не убегает от линии дальше полутора переходов
-      const step = clamp((cd[cd.length - 1] - cd[0]) / 14, CS * 1.3, CS * 3.2) * (b.de <= 0 ? 1.8 : 1) * (b.spd || 1) * frontSpd(b.a);
+      const step = clamp((cd[cd.length - 1] - cd[0]) / 14, CS * 1.3, CS * 3.2) * (b.de <= 0 ? 1.8 : 1) * (b.spd || 1) * frontSpd(b.a) / popSlow(b.dst);
       const here = b.got ? cd[b.got - 1] : cd[0] - step * 0.5;
       const was = b.reach === undefined ? cd[0] - step * 0.5 : b.reach;
       b.reach = Math.min(was + step, here + step * 1.5);
@@ -2607,7 +2688,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   function regionAdvance(b, D) {
     const od = ODIST.get(visOrder(b.src, b.dst));
     if (!od || !od.length) { b.rp = 1; return; }
-    const step = clamp((od[od.length - 1] - od[0]) / 14, CS * 1.3, CS * 3.2) * (D.troops <= 0 ? 1.8 : 1) * frontSpd(b.a);
+    const step = clamp((od[od.length - 1] - od[0]) / 26, CS * 1.1, CS * 2.4) * (D.troops <= 0 ? 1.5 : 1) * frontSpd(b.a) / popSlow(b.dst);
     b.reach = (b.reach === undefined ? od[0] - step * 0.5 : b.reach) + step;
     let lo = 0, hi = od.length;
     while (lo < hi) { const m = (lo + hi) >> 1; if (od[m] <= b.reach) lo = m + 1; else hi = m; }
@@ -2622,11 +2703,12 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     if (!atWar(b.a, D.owner)) { if (b.kind === 'sector') sectorEnd(b); else retreat(b); return; }   // мир
     if (b.kind === 'sector') { sectorDay(b); return; }
     regionAdvance(b, D);
-    // защитников не осталось — территория переходит, только когда фронт дошёл до конца
-    if (D.troops <= 0) { if (b.rp >= 1) capture(b); return; }
+    supplyLoss(b, b.rp || 0, regionDepth(b));
+    // защитников не осталось — территория переходит, когда фронт дошёл до конца и войск хватает её удержать
+    if (D.troops <= 0) { tryCapture(b); return; }
     const r = attackDay(b, D.troops);
     D.troops = r.def; b.aL += r.aLoss; b.dL += r.dLoss;
-    if (D.troops <= 0 && bStr(b) > 0 && b.rp >= 1) { capture(b); return; }
+    if (D.troops <= 0 && bStr(b) > 0) { tryCapture(b); return; }
     if (bStr(b) <= b.com * RETREAT) {
       const P = S.player, nm = T[b.dst].name;
       if (b.a === P) note('bad', `❌ Штурм провален: ${nm}. Наши потери: ${fmt(b.aL)}, у врага: ${fmt(b.dL)}`, { toast: true, id: b.dst });
@@ -2681,7 +2763,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     aiBuy(nid, 'art', N.money * 0.08);
 
     // наём: деньги в войска на границе, больше туда, где опаснее
-    const units = Math.floor(N.money / COST);
+    const units = Math.min(Math.floor(N.money / COST), capLeft(nid));
     if (units > 0) {
       N.money -= units * COST;
       const pool = borders.length ? borders : mine;
@@ -2714,9 +2796,12 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
         }
       }
       let best = null, bestR = N.need;
+      const myCap = manpower(nid).cap;
       for (const o in face) {
         if (atWar(nid, o)) continue;
-        let r = face[o][0] / (face[o][1] * AI_DEF + 1);
+        // у них будет мобилизация, а с большой страной воевать опаснее
+        const caution = 1 + 0.3 * Math.log2(Math.max(1, manpower(o).cap / Math.max(1, myCap)));
+        let r = face[o][0] / ((face[o][1] + rsvOf(o) * 0.7) * AI_DEF + 1) / caution;
         if (o === S.player) {
           const d = N.dip;
           if (d.ally || d.pact > 0 || d.truce > 0) continue;
@@ -2753,10 +2838,10 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
         if (bySea && N.navy < 1) continue;                  // через море — только с флотом
         const E = S.terr[e].owner;
         if (E === S.player && Math.random() > dmOf().atk) continue;   // на лёгком ИИ штурмует вас реже
-        const d = S.terr[e].troops * digMult(S.terr[e].dig, E) * defMul(E) / atkMul(nid);
+        const d = (S.terr[e].troops + rsvOf(E) * 0.5) * digMult(S.terr[e].dig, E) * defMul(E) / atkMul(nid);
         const tkUse = Math.ceil(freeTk(nid) * 0.4), airUse = Math.ceil(freeAir(nid) * 0.4);
         const extra = TANK_POWER * tkUse + 2 * airUse;
-        const need = Math.ceil(d * AI_DEF * N.need) + 1;
+        const need = Math.max(Math.ceil(d * AI_DEF * N.need) + 1, holdNeed(e) + 2);
         if (av + extra < need) continue;
         if (Math.random() > 0.75 * warm) continue;
         attacks--;
@@ -2888,6 +2973,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       if (n === P && N.dry && !was) note('bad', '🛢 Кончилась нефть! Танки бьют вдвое слабее, авиация не летает. Купи нефть на рынке (R)', { toast: true });
     }
     for (const b of S.battles.slice()) if (S.battles.includes(b)) battleDay(b);
+    mobilize();
     // окопы: кто не под ударом — день за днём укрепляется (с сапёрами — вдвое быстрее)
     const hit = new Set(S.battles.map(b => b.dst));
     const sap = (cn('army_b2') ? 2 : 1) * (stance() === 'def' ? 2 : 1);
@@ -3300,8 +3386,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   // ---------- действия игрока: армия ----------
   function doRecruit(id, n) {
     const N = S.nations[S.player];
-    n = Math.min(n, Math.floor(N.money / COST));
-    if (n <= 0) return;
+    n = Math.min(n, Math.floor(N.money / COST), capLeft(S.player));
+    if (n <= 0) { if (!capLeft(S.player)) toast('👥 Нет людей: армия упёрлась в предел. Больше людей дадут присоединённые земли', 'bad'); return; }
     N.money -= n * COST;
     S.terr[id].troops += n;
     ui.recruit = 0;
@@ -3314,8 +3400,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   // «🛡 Укрепить»: все деньги — в войска на границе с этой страной (больше туда, где их армия сильнее)
   function fortify(o) {
     const P = S.player, N = S.nations[P], en = new Set([].concat(o));   // одна страна или несколько
-    const n = Math.floor(N.money / COST);
-    if (n <= 0) { toast('Нет денег на войска', 'bad'); return; }
+    const n = Math.min(Math.floor(N.money / COST), capLeft(P));
+    if (n <= 0) { toast(capLeft(P) ? 'Нет денег на войска' : '👥 Нет людей: армия упёрлась в предел', 'bad'); return; }
     const pts = terrOf(P).map(m => [m, [...T[m].adj].reduce((s, a) => s + (en.has(owner(a)) ? S.terr[a].troops + 1 : 0), 0)]).filter(x => x[1] > 0);
     if (!pts.length) return;
     const sum = pts.reduce((s, x) => s + x[1], 0);
@@ -6388,10 +6474,11 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     const tidOf = homeOf;
     const peace = dmOf().peace - S.day;
     let h = `<h2>🎖 Штаб</h2><div class="owner">${flagImg(P, 's')}${esc(nName(P))} · ${esc(dateStr(S.day))}</div>
-      <div class="stats">${statBox('💰 Доход', '+' + netIncome(P) + ' /мес')}${statBox('🪖 Армия', fmt(troopsOf(P)))}${statBox('🗺 Земли', terrOf(P).length)}${statBox('⚔ Войны', wars.length)}</div>
+      <div class="stats">${statBox('💰 Доход', '+' + netIncome(P) + ' /мес')}${statBox('🪖 Армия', `${fmt(troopsOf(P))}<small> / ${fmt(manpower(P).cap)}</small>`)}${statBox('🗺 Земли', terrOf(P).length)}${statBox('⚔ Войны', wars.length)}</div>
       ${questBox()}${formBox()}`;
     const todo = `
         ${peace > 0 ? `<div class="good">🕊️ Мирное время: ещё <b>${peace}</b> дн. — никто не нападёт первым</div>` : ''}
+        <div>👥 Резерв: <b>${fmt(rsvOf(P))}</b> дивизий — ${S.nations[P].mob ? '<b>идёт мобилизация</b>' : 'призовём, если на нас нападут'}</div>
         ${townsOf(P).length || questOpen('town') ? '' : '<div class="warn">🏙️ Нет своих городов <button class="btn small" data-open="town">Основать</button></div>'}
         ${R.cur ? `<div>🔬 Изучается: <b>${esc(TECH[R.cur].name)}</b> — ещё ${Math.ceil(R.left)} дн.</div>`
         : questOpen('tech') ? '' : R.done.length < TECHS.length ? '<div class="warn">🔬 Наука простаивает <button class="btn small" data-open="tech">Выбрать</button></div>' : '<div>🔬 Все технологии изучены</div>'}
@@ -6439,11 +6526,13 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       h += townBox(id);
     } else {
       h += genDefBox(id);
-      const max = Math.floor(money / COST);
+      const mp = manpower(S.player), left = Math.max(0, mp.cap - troopsOf(S.player));
+      const max = Math.min(Math.floor(money / COST), left);
       const r = clamp(ui.recruit || max, 0, max);
       h += `<div class="box"><h3>Наём войск</h3>
         <div class="row"><input type="range" id="recRange" min="0" max="${max}" value="${r}" ${max ? '' : 'disabled'}><span class="num" id="recNum">${r}</span></div>
         <div class="hint">Цена: <b id="recCost">${r * COST}</b> 💰 из ${fmt(money)} · 1 дивизия = ${COST} 💰</div>
+        <div class="hint">👥 Люди: армия ${fmt(mp.cap - left)} из ${fmt(mp.cap)}${left ? '' : ' — <b>предел!</b> Больше людей дадут присоединённые земли'} · резерв ${fmt(rsvOf(S.player))} (призовём, если нападут)</div>
         <div class="btns" style="margin-top:8px"><button class="btn primary" id="recBtn" ${max ? '' : 'disabled'}>Нанять</button><button class="btn" data-army="1" title="Танки, авиация, флот, генералы (Q)">🎖 Армия</button></div></div>`;
     }
     const foreign = [...st.adj].filter(a => owner(a) !== S.player).length;
@@ -6532,7 +6621,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     // штурм — сразу наверху, если война
     h += war ? assaultBox(id) : '';
 
-    h += `<div class="stats">${statBox('Армия', fmt(army))}${statBox('Доход', '+' + incomeOf(o) + ' 💰')}
+    h += `<div class="stats">${statBox('Армия', `${fmt(army)}<small> +${fmt(rsvOf(o))} резерв</small>`)}${statBox('Доход', '+' + incomeOf(o) + ' 💰')}
       ${statBox('Территорий', terrs)}${statBox('Население', fmtPop(popOf(o)))}</div>
       <div class="rel"><div class="rel-top"><span>Отношение к вам</span><b class="${relCls(d.rel)}">${relStr(d.rel)}</b></div>
       <div class="relbar"><i style="left:${(d.rel + 100) / 2}%"></i></div></div>
@@ -6850,6 +6939,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     <li>🏛 <b>Присоединение кистью</b> (клавиша J или «Дипломатия» внизу): закрась занятые земли — внизу видны цена, население, недовольство и риск бунтов. Собери все земли, например Корею, — провозгласи новое государство.</li>
     <li>🕊️ <b>Сложность</b> выбирается перед игрой и меняется в ⚙ Настройках: на лёгкой — год мира на старте, соседи нападают реже, оборона сильнее.</li>
     <li>🗺 <b>Нижняя панель:</b> разделы Карта, Экономика, Дипломатия, Армия. В «Карте» — режимы: союзы и войны, доход, ресурсы, рельеф (клавиша M).</li>
+    <li>👥 <b>Люди и мобилизация:</b> армия не может быть больше, чем позволяет население (предел — в Штабе), техника тоже нужна с экипажами. На страну напали — она призывает резерв, а у больших стран он огромный. Чем глубже наступаешь в большую страну, тем больше войск теряется в пути, а чтобы удержать захваченную страну, нужен гарнизон.</li>
     <li>✈ <b>Бомбардировка</b> (кнопка рядом со «Штурмом» или клавиша V): закрась цель — свободные самолёты пролетят над ней и сбросят бомбы. Потом ${BOMB_DAYS} дней штурм этих земель на 20% сильнее, а бомбы выбивают немного защитников. Стоит денег и топлива, зенитки иногда сбивают самолёт.</li>
     <li>👊 <b>Удар:</b> над своим боем появляется кнопка — жми, и атака (или оборона) станет сильнее, до 6 раз за бой.</li>
     <li>⌨ <b>Клавиши:</b> WASD или стрелки — двигать карту (с Shift — быстрее), пробел — пауза, 1–4 — скорость, M — режим карты, E — экономика, R — ресурсы, T — технологии, C — курс, N — страны, P — рейтинг, Q — армия, F — закрасить, V — бомбардировка, G — войска на рубеж, J — присоединить земли, B — основать город, H — к своей стране, L — ночная/дневная карта, Esc — закрыть.</li></ol>
@@ -6860,8 +6950,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   function showArmy() {
     const P = S.player, N = S.nations[P];
     const row = (key, ico, name, cost, have, freeN, desc) => `<div class="arm-row"><div class="arm-ico">${ico}</div>
-      <div class="arm-main"><b>${name}: ${have}</b>${freeN !== null ? ` <span class="hint">(свободно ${freeN})</span>` : ''}<small>${desc}</small></div>
-      <div class="arm-buy">${[1, 5, 10].map(k => { const c = costOf(P, unitNeed(P, key, k)); return `<button class="btn small" data-buy="${key}" data-n="${k}" title="Нужно: ${c.need.money}💰 ${needStr(c.need)}${Object.keys(c.buy).length ? ` · не хватает ${needStr(c.buy)} — докупится на рынке` : ''}" ${N.money >= c.money ? '' : 'disabled'}>+${k} · ${fmt(c.money)}💰</button>`; }).join('')}
+      <div class="arm-main"><b>${name}: ${have}</b>${freeN !== null ? ` <span class="hint">(свободно ${freeN})</span>` : ''}${EQ_SHARE[key] ? ` <span class="hint">· экипажей до ${fmt(Math.floor(manpower(P).cap * EQ_SHARE[key]))}</span>` : ''}<small>${desc}</small></div>
+      <div class="arm-buy">${[1, 5, 10].map(k => { const c = costOf(P, unitNeed(P, key, k)); return `<button class="btn small" data-buy="${key}" data-n="${k}" title="Нужно: ${c.need.money}💰 ${needStr(c.need)}${Object.keys(c.buy).length ? ` · не хватает ${needStr(c.buy)} — докупится на рынке` : ''}" ${N.money >= c.money && k <= eqLeft(P, key) ? '' : 'disabled'}>+${k} · ${fmt(c.money)}💰</button>`; }).join('')}
         <small class="arm-res">на 1: ${unitNeed(P, key, 1).money}💰 ${needStr(UNIT_NEED[key])}</small></div></div>`;
     const gens = (S.gens || []).map(g => {
       const kind = GEN_KINDS[g.kind];
@@ -6890,6 +6980,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     modalCard.querySelectorAll('[data-buy]').forEach(b => {
       b.onclick = () => {
         const key = b.dataset.buy, k = +b.dataset.n;
+        if (k > eqLeft(P, key)) { toast('👥 Не хватает людей для экипажей', 'bad'); return; }
         if (!payCost(P, costOf(P, unitNeed(P, key, k)))) return;
         N[key] += k;
         SFX.play('coin');
@@ -7661,7 +7752,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   $('#search').addEventListener('input', renderNationList);
   $('#lbNew').onclick = () => toStart();
   $('#lbRules').onclick = () => showModal(RULES.replace('В бой!', 'Понятно'), { '#mOk': closeModal });
-  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.2</h2><ul class="news-list">
+  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.3</h2><ul class="news-list">
+      <li><b>👥 Реализм:</b> армия ограничена населением — маленькая богатая страна больше не соберёт войско больше, чем у гиганта. На страну напали — она объявляет мобилизацию и призывает резерв. Глубоко в большой стране войска теряются на снабжении, а чтобы удержать захваченную страну, нужен гарнизон. Компьютер осторожнее нападает на больших.</li>
       <li><b>✈ Бомбардировка:</b> закрась цель и нажми кнопку рядом со «Штурмом» (или V). Бомбардировщики пролетят над картой, сбросят бомбы — и ${BOMB_DAYS} дней штурм этих земель будет на 20% сильнее. Нужны свободные самолёты, деньги и топливо.</li>
       <li><b>⌨ WASD и стрелки</b> двигают карту, с Shift — быстрее. Поэтому сменились клавиши: армия — <b>Q</b>, закрасить — <b>F</b>, рейтинг — <b>P</b>.</li>
       <li><b>🔥 Живой фронт:</b> линия фронта ползёт плавно и медленно, изгибается, а не прыгает клетками. Вдоль неё стоят флажки обеих сторон — они едут вместе с фронтом. Большой кусок страны теперь берётся дольше.</li>
