@@ -31,7 +31,8 @@
 ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
-#app { position: fixed; inset: 0; }
+#app { position: fixed; inset: 0; background: #090f14; }
+#app.night { background: #03070c; }   /* края, которые видны, пока карта скользит */
 button { font-family: inherit; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -46,7 +47,8 @@ button { font-family: inherit; }
 #reliefImg { opacity: 0.95; }
 .terr { stroke: #0a1116; stroke-width: 0.8; vector-effect: non-scaling-stroke; stroke-linejoin: round; cursor: pointer; transition: fill .35s; }
 .terr:hover { filter: brightness(1.22); }
-.terr.flash { animation: flash .9s ease-out; }
+.tflash { fill: #fff; opacity: 0; pointer-events: none; animation: tflash .9s ease-out; }
+@keyframes tflash { 0% { opacity: 0.42; } 100% { opacity: 0; } }
 @keyframes flash { 0% { filter: brightness(2.2); } 100% { filter: none; } }
 .sea { stroke: rgba(160, 200, 225, 0.32); stroke-width: 1.2; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; fill: none; pointer-events: none; }
 .sea.on { stroke: rgba(255, 255, 255, 0.85); stroke-width: 2; }
@@ -101,7 +103,10 @@ button { font-family: inherit; }
 #ecoBtn .ri { background: rgba(245, 197, 66, 0.14); }
 #techBtn .ri { background: rgba(111, 195, 226, 0.14); }
 #techBtn.idle { border-color: #3c7a92; }
-#techBtn.idle .ri { animation: techglow 1.8s ease-in-out infinite; }
+/* постоянные анимации — только прозрачность и сдвиг (их браузер делает сам, не перерисовывая карту) */
+#techBtn .ri { position: relative; }
+#techBtn.idle .ri::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(111, 195, 226, 0.34); opacity: 0; animation: glowo 1.8s ease-in-out infinite; pointer-events: none; }
+@keyframes glowo { 50% { opacity: 1; } }
 @keyframes techglow { 50% { background: rgba(111, 195, 226, 0.45); } }
 .tb-prog { display: block; width: 54px; height: 5px; border-radius: 3px; background: #2a332e; overflow: hidden; margin: 4px 0 2px; }
 .tb-prog s { display: block; height: 100%; background: linear-gradient(90deg, #3c8fb0, #8fd9f2); text-decoration: none; transition: width .3s; }
@@ -116,16 +121,19 @@ button { font-family: inherit; }
 .tb-datebox { display: flex; flex-direction: column; align-items: stretch; padding: 0 10px 0 8px; min-width: 150px; }
 .tb-date { font-weight: 700; font-size: 15px; white-space: nowrap; text-align: center; }
 .tb-month { display: block; height: 3px; background: rgba(255, 255, 255, 0.08); border-radius: 2px; margin-top: 4px; overflow: hidden; }
-.tb-month i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #8a7a3a, var(--gold)); transition: width .25s; }
+.tb-month i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #8a7a3a, var(--gold)); transform-origin: 0 50%; transform: scaleX(0); transition: transform .25s; }
 .spd { border: 0; background: transparent; color: var(--muted); font: 700 13px var(--font); padding: 7px 10px; border-radius: 7px; cursor: pointer; transition: background .15s, color .15s; }
 .spd:hover { color: var(--text); background: rgba(255, 255, 255, 0.07); }
 .spd.on { background: linear-gradient(180deg, #6c7c44, #4f5e30); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15); }
 .spd.pause.on { background: linear-gradient(180deg, #a53528, #7d251c); color: #fff; }
-.timebox.paused .spd.play { animation: pulse 1.3s ease-in-out infinite; }
+.spd { position: relative; isolation: isolate; }
+.timebox.paused .spd.play { color: #fff; }
+.timebox.paused .spd.play::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(245, 197, 66, 0.4); opacity: 0; animation: glowo 1.3s ease-in-out infinite; z-index: -1; pointer-events: none; }
 @keyframes pulse { 50% { background: rgba(245, 197, 66, 0.4); color: #fff; } }
 #pauseBadge { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); z-index: 4; background: linear-gradient(180deg, rgba(150, 50, 38, 0.95), rgba(115, 36, 27, 0.95));
   color: #fff; border: 1px solid #c0574a; border-radius: 20px; padding: 5px 15px; font-size: 13px; font-weight: 700; letter-spacing: .6px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); pointer-events: none; white-space: nowrap; animation: badge 2.4s ease-in-out infinite; }
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); pointer-events: none; white-space: nowrap; }
+#pauseBadge::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 0 4px rgba(192, 87, 74, 0.3); opacity: 0; animation: glowo 2.4s ease-in-out infinite; pointer-events: none; }
 #pauseBadge span { font-weight: 400; opacity: .85; letter-spacing: .2px; }
 @keyframes badge { 50% { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 4px rgba(192, 87, 74, 0.25); } }
 
@@ -343,7 +351,7 @@ button { font-family: inherit; }
 .ar.ar-me { stroke: #ff9d1c; } .arh.ar-me { fill: #ff9d1c; }
 .ar.ar-enemy { stroke: #ff3b2b; } .arh.ar-enemy { fill: #ff3b2b; }
 .ar.ar-ai { opacity: .75; } .arh.ar-ai { opacity: .75; }
-.ar.ar-move { stroke: var(--green); stroke-dasharray: 6 5; animation: march .6s linear infinite; } .arh.ar-move { fill: var(--green); }
+.ar.ar-move { stroke: var(--green); stroke-dasharray: 6 5; } .arh.ar-move { fill: var(--green); }
 @keyframes march { to { stroke-dashoffset: -11; } }
 .bbar { pointer-events: none; }
 .bb-bg { fill: rgba(8, 12, 10, 0.85); }
@@ -652,7 +660,8 @@ button { font-family: inherit; }
 .rs small { font-size: 11px; color: var(--muted); }
 .rs small.pos { color: var(--green); } .rs small.neg { color: #ff9c8f; }
 .rs + .rs { border-left: 1px solid rgba(255, 255, 255, 0.06); }
-.rs.dry { color: #ffb0a8; background: rgba(192, 57, 43, 0.25); font-weight: 700; animation: pulse 1.3s ease-in-out infinite; }
+.rs.dry { color: #ffb0a8; background: rgba(192, 57, 43, 0.25); font-weight: 700; position: relative; isolation: isolate; }
+.rs.dry::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: rgba(245, 120, 66, 0.35); opacity: 0; animation: glowo 1.3s ease-in-out infinite; z-index: -1; pointer-events: none; }
 .rs.go { color: var(--khaki); font-weight: 700; margin-left: 6px; }
 kbd { font: 600 10px var(--font); border: 1px solid var(--line2); border-radius: 4px; padding: 0 4px; color: var(--muted); background: rgba(0, 0, 0, 0.25); }
 .deps { font-size: 12px; color: var(--muted); margin: 6px 0 2px; }
@@ -751,7 +760,10 @@ table.mk td.act .btn + .btn { margin-left: 4px; }
 #taps { position: absolute; inset: 0; pointer-events: none; z-index: 3; overflow: hidden; }
 .tap { position: absolute; left: -24px; top: -24px; width: 48px; height: 48px; border-radius: 50%; pointer-events: auto; cursor: pointer; padding: 0; border: 2px solid #ffd27a;
   background: radial-gradient(circle at 50% 35%, #e0503f, #8f2e24); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  font-family: var(--font); box-shadow: 0 0 0 4px rgba(224, 80, 63, 0.25), 0 6px 16px rgba(0, 0, 0, 0.5); animation: tappulse 1.2s ease-in-out infinite; }
+  font-family: var(--font); box-shadow: 0 0 0 4px rgba(224, 80, 63, 0.25), 0 6px 16px rgba(0, 0, 0, 0.5); }
+.tap::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid rgba(224, 80, 63, 0.55); animation: tapring 1.2s ease-out infinite; pointer-events: none; }
+.tap.def::after { border-color: rgba(111, 195, 226, 0.55); }
+@keyframes tapring { 0% { transform: scale(0.85); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
 .tap.def { background: radial-gradient(circle at 50% 35%, #3c8fb0, #1f5a72); border-color: #8fd9f2; box-shadow: 0 0 0 4px rgba(111, 195, 226, 0.25), 0 6px 16px rgba(0, 0, 0, 0.5); }
 .tap b { font-size: 17px; line-height: 1; }
 .tap small { font-size: 10px; font-weight: 700; }
@@ -1094,6 +1106,7 @@ table.mk td.pr { display: table-cell; }
       <g id="selcells"></g>
       <g id="links"></g>
       <g id="hl"></g>
+      <g id="flashes"></g>
       <g id="lasso"></g>
     </g>
     <!-- огни городов ночью (canvas: тысячи точек рисовать дешевле, чем SVG) -->
@@ -1227,7 +1240,7 @@ table.mk td.pr { display: table-cell; }
         <button class="lb-btn" id="lbNews"><i>✨</i>Что нового</button>
       </div>
     </div>
-    <div class="lb-foot"><span>Версия 0.9.8 · спорные земли, живые звуки, ракеты, дроны и ПВО</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
+    <div class="lb-foot"><span>Версия 0.9.9 · быстрее и плавнее, спорные земли, живые звуки</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
   </div>
 
   <div id="modal" hidden><div class="card" id="modalCard"></div></div>
@@ -2236,7 +2249,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       const a = ASSET_AT.get(ci), K = ASSET_K[a.k];
       if (S.occ[id].o === S.player) note('good', `${K.ico} Захвачен ключевой объект: ${a.n} — его доход теперь наш (пока земля занята — половина)`, { toast: true, id });
       else if (S.terr[id].owner === S.player) note('bad', `${K.ico} Потерян ключевой объект: ${a.n}`, { toast: true, id });
-      reqLights();
+      reqTowns();
     }
   }
   function dropOcc(id) { delete S.occ[id]; delete OS[id]; }
@@ -4293,6 +4306,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     requestAnimationFrame(loop);
     const dt = Math.min(250, ts - (lastTs || ts));
     lastTs = ts;
+    viewFrame(ts);
     if (mode === 'lobby') { lobbyTick(ts); return; }
     if (!S || mode !== 'play') return;
     tickNums(dt);
@@ -4861,7 +4875,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   const ctrlIdx = new Map(), ctrlIds = [null];
   const cIdx = n => { let i = ctrlIdx.get(n); if (!i) { i = ctrlIds.length; ctrlIdx.set(n, i); ctrlIds.push(n); } return i; };
   const dynLabels = [];
-  let lblSig = null;
+  let lblSig = null, lblOwnSig = null, lblLast = 0, lblTimer = 0;
   function dynLabel(i) {
     if (!dynLabels[i]) {
       const L = { tx: el('text', { class: 'lbl', style: 'display:none' }, gLabels), id: null, x: 0, y: 0, act: false, name: '', lines: 1, len: 1, fs: 0, vis: false, show: false, ang: 0, ax: 0, wd: 0 };
@@ -4881,10 +4895,17 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   function syncLabels() {
     const mm = mode === 'play' ? ui.mapMode : 'pol';
     const P = mode === 'play' && S ? S.player : null;
-    let sig = mode + '|' + mm + '|' + P + '|' + !!S + '|' + PNAME;
-    if (S) for (const id of IDS) { const o = S.occ[id]; sig += ',' + S.terr[id].owner + (o && o.c.length ? ':' + o.o + o.c.length : ''); }
+    let own = mode + '|' + mm + '|' + P + '|' + !!S + '|' + PNAME, occ = '';
+    if (S) for (const id of IDS) { const o = S.occ[id]; own += ',' + S.terr[id].owner; if (o && o.c.length) occ += id + ':' + o.o + o.c.length; }
+    const sig = own + '#' + occ;
     if (sig === lblSig) return false;
-    lblSig = sig; labelK = -1;
+    // в войну занятые клетки меняются каждый день: надписи переставляем не чаще раза в 1,2 с (пересчёт — по всей карте)
+    const now = performance.now();
+    if (own === lblOwnSig && now - lblLast < 1200) {
+      if (!lblTimer) lblTimer = setTimeout(() => { lblTimer = 0; if (S && mode === 'play' && syncLabels()) { placeLabels(); placeBadges(); } }, 1250 - (now - lblLast));
+      return false;
+    }
+    lblSig = sig; lblOwnSig = own; lblLast = now; labelK = -1;
     for (const L of dynLabels) L.act = false;
     // карта ресурсов — подписи по территориям, как в атласе (там видно залежи каждой)
     if (!S || mm === 'res') {
@@ -4984,9 +5005,23 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     return true;
   }
 
+  // размер карты на экране запоминаем, а не меряем каждый кадр: каждый замер заставляет браузер заново раскладывать всю страницу
+  // (#app занимает всё окно, карта — весь #app, поэтому левый верхний угол — 0, 0)
+  const VR = { left: 0, top: 0, width: 0, height: 0 };
+  let vrDirty = true;
+  function svgBox() {
+    if (vrDirty) {
+      const a = $('#app');
+      VR.width = a.clientWidth || innerWidth; VR.height = a.clientHeight || innerHeight;
+      vrDirty = false;
+    }
+    return VR;
+  }
+  if (window.ResizeObserver) new ResizeObserver(() => { vrDirty = true; }).observe($('#app'));
+  addEventListener('resize', () => { vrDirty = true; });
   // свободная от панелей часть экрана
   function freeArea(withPanel) {
-    const r = svg.getBoundingClientRect();
+    const r = svgBox();
     const a = { x: 0, y: 0, w: r.width, h: r.height };
     if (mode === 'start') {
       const c = $('.start-card').getBoundingClientRect();
@@ -5026,20 +5061,44 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   }
 
   function clampView() {
-    const r = svg.getBoundingClientRect();
+    const r = svgBox();
     const w = M.w * view.k, h = M.h * view.k;
     const mx = r.width * 0.5, my = r.height * 0.5;
     view.x = clamp(view.x, Math.min(r.width - w - mx, (r.width - w) / 2), Math.max(mx, (r.width - w) / 2));
     view.y = clamp(view.y, Math.min(r.height - h - my, (r.height - h) / 2), Math.max(my, (r.height - h) / 2));
   }
 
+  // RV — вид, при котором карта нарисована. Пока карту тянут, а рисование медленное (слабый ПК),
+  // готовую картинку двигаем и масштабируем целиком, а полностью перерисовываем несколько раз в секунду
+  const RV = { x: 0, y: 0, k: 1 };
+  let vPend = false, vTimer = 0, vMeasure = 0, vT = 0, vCost = 0;
+  const tapsEl = $('#taps');
   function applyView() {
     clampView();
+    if (vTimer) { clearTimeout(vTimer); vTimer = 0; }
+    if (vPend) { vPend = false; svg.style.transform = ''; svg.style.transformOrigin = ''; tapsEl.style.transform = ''; }
+    RV.x = view.x; RV.y = view.y; RV.k = view.k;
     world.setAttribute('transform', `translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`);
+    shiftLayers();
     reqLights();
     placeLabels();
     placeBadges();
     renderBattles();
+    vMeasure = 1;   // замерим, сколько длится кадр с полной перерисовкой
+  }
+  // карту двигает игрок (мышь, пальцы, клавиши, колесо)
+  function moveView() {
+    clampView();
+    if (!(mode === 'play' || mode === 'start') || vCost < 24) { applyView(); return; }
+    const sc = view.k / RV.k, t = `translate(${(view.x - RV.x * sc).toFixed(1)}px, ${(view.y - RV.y * sc).toFixed(1)}px) scale(${sc.toFixed(5)})`;
+    if (!vPend) { vPend = true; svg.style.transformOrigin = '0 0'; tapsEl.style.transformOrigin = '0 0'; }
+    svg.style.transform = t; tapsEl.style.transform = t;
+    if (!vTimer) vTimer = setTimeout(() => { vTimer = 0; applyView(); }, clamp(vCost * 3, 70, 220));
+  }
+  // длительность кадра после полной перерисовки (от неё зависит, нужно ли «скольжение»)
+  function viewFrame(ts) {
+    if (vMeasure === 1) { vMeasure = 2; vT = ts; }
+    else if (vMeasure === 2) { vMeasure = 0; const d = Math.min(400, ts - vT); vCost = vCost ? vCost * 0.7 + d * 0.3 : d; }
   }
 
   function zoomAt(px, py, f) {
@@ -5048,7 +5107,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     view.x = px - (px - view.x) * f2;
     view.y = py - (py - view.y) * f2;
     view.k = k2;
-    applyView();
+    moveView();
   }
 
   function focusOn(id, k) {
@@ -5080,7 +5139,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   let labelK = -1;
   function placeLabels() {
     syncLabels();
-    const k = view.k;
+    const k = RV.k;
     if (k !== labelK) {
       labelK = k;
       const order = [];
@@ -5109,7 +5168,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     }
     for (const L of LBL) {
       if (L.show !== L.vis) { L.vis = L.show; L.tx.style.display = L.show ? '' : 'none'; }
-      if (L.show) L.tx.setAttribute('transform', `translate(${(L.x * k + view.x).toFixed(1)},${(L.y * k + view.y).toFixed(1)})${L.ang ? ` rotate(${L.ang.toFixed(1)})` : ''}`);
+      if (L.show) L.tx.setAttribute('transform', `translate(${(L.x * k + RV.x).toFixed(1)},${(L.y * k + RV.y).toFixed(1)})${L.ang ? ` rotate(${L.ang.toFixed(1)})` : ''}`);
     }
     placeCities();
   }
@@ -5117,7 +5176,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   // столицы — звёзды, крупные города — точки; названия, когда хватает места
   let cityK = -1;
   function placeCities() {
-    const k = view.k, z = k / fitK;
+    const k = RV.k, z = k / fitK;
     gRoads.style.opacity = clamp((z - 1.1) / 1.4, 0, 1).toFixed(2);   // дороги проступают при приближении
     gRiv[1].style.opacity = clamp((z - 1.5) / 1.2, 0, 1).toFixed(2);   // мелкие реки — ещё ближе
     gRiv[2].style.opacity = clamp((z - 2.6) / 1.6, 0, 1).toFixed(2);
@@ -5147,7 +5206,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       if (!e.vis) continue;
       e.tx.style.display = e.named ? '' : 'none';
       if (e.fl) e.fl.style.display = e.named ? '' : 'none';
-      e.g.setAttribute('transform', `translate(${(e.c.x * view.k + view.x).toFixed(1)},${(e.c.y * view.k + view.y).toFixed(1)})${small && !e.named ? ' scale(0.72)' : ''}`);
+      e.g.setAttribute('transform', `translate(${(e.c.x * RV.k + RV.x).toFixed(1)},${(e.c.y * RV.k + RV.y).toFixed(1)})${small && !e.named ? ' scale(0.72)' : ''}`);
     }
   }
   // кто держит город: хозяин территории или тот, кто занял эту клетку
@@ -5166,12 +5225,12 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   }
 
   // ---------- эффекты: взрывы на фронте, кольца при захвате ----------
-  const toScreen = (x, y) => [x * view.k + view.x, y * view.k + view.y];
-  function onScreen(x, y) { const r = svg.getBoundingClientRect(); return x > -20 && y > -20 && x < r.width + 20 && y < r.height + 20; }
+  const toScreen = (x, y) => [x * RV.k + RV.x, y * RV.k + RV.y];
+  function onScreen(x, y) { const r = svgBox(); return x > -20 && y > -20 && x < r.width + 20 && y < r.height + 20; }
   function boom(x, y, big) {
     if (gFx.childElementCount > 70 || !onScreen(x, y)) return false;
     const g = el('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)})` }, gFx);
-    const s0 = (big ? 1.6 : 1) * (0.6 + Math.random() * 0.6) * clamp(view.k / fitK / 3, 0.6, 1.6);
+    const s0 = (big ? 1.6 : 1) * (0.6 + Math.random() * 0.6) * clamp(RV.k / fitK / 3, 0.6, 1.6);
     el('circle', { r: (9 * s0).toFixed(1), class: 'boom-glow' }, g);
     el('circle', { r: (4 * s0).toFixed(1), class: 'boom-core' }, g);
     setTimeout(() => g.remove(), 900);
@@ -5214,7 +5273,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     if (heard !== false && Math.random() < 0.6) SFX.play('boom', 0, { pan: panX(heard), v: 0.85 });
   }
   // где на экране звук: слева — в левом ухе, справа — в правом
-  const panX = sx => clamp((sx / (svg.clientWidth || innerWidth)) * 2 - 1, -1, 1) * 0.75;
+  const panX = sx => clamp((sx / svgBox().width) * 2 - 1, -1, 1) * 0.75;
   // живой фон: наш бой идёт за краем экрана — издалека доносится канонада (с той стороны, где бой)
   let ambNext = 0;
   function ambTick(ts) {
@@ -5226,13 +5285,13 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     const b = mine[Math.floor(Math.random() * mine.length)];
     const [sx, sy] = toScreen(T[b.dst].lx, T[b.dst].ly);
     if (onScreen(sx, sy)) return;   // видимый бой и так слышно
-    const W = svg.clientWidth || innerWidth, H = svg.clientHeight || innerHeight;
+    const W = svgBox().width, H = svgBox().height;
     const dx = sx - W / 2, d = Math.hypot(dx, sy - H / 2) / Math.max(W, H);
     SFX.play('far', 0, { pan: clamp(dx / (W * 0.6), -0.9, 0.9), v: clamp(1.1 - d * 0.35, 0.35, 1) });
   }
 
   function placeBadges() {
-    const k2 = view.k * view.k;
+    const k2 = RV.k * RV.k;
     for (const id of IDS) {
       const b = badges[id];
       const vis = showTroops && S && T[id].area * k2 >= BADGE_MIN;
@@ -5240,7 +5299,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       b.g.style.display = '';
       const L = labels[id];
       const dy = L.vis ? Math.max(L.fs, 10) * (L.lines > 1 ? 1.15 : 0.6) + 10 : 0;
-      b.g.setAttribute('transform', `translate(${(T[id].lx * view.k + view.x).toFixed(1)},${(T[id].ly * view.k + view.y + dy).toFixed(1)})`);
+      b.g.setAttribute('transform', `translate(${(T[id].lx * RV.k + RV.x).toFixed(1)},${(T[id].ly * RV.k + RV.y + dy).toFixed(1)})`);
     }
   }
 
@@ -5388,7 +5447,25 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     return c;
   }
-  const reqLights = () => { if (!lightsReq) lightsReq = requestAnimationFrame(drawLights); };
+  let townsForce = false;
+  // огни и города — картинки (canvas). Пока карту двигают, готовую картинку просто сдвигаем и масштабируем,
+  // а перерисовываем реже, если рисование дорогое (на слабом ПК — несколько раз в секунду, на быстром — каждый кадр)
+  const LV = { lx: 0, ly: 0, lk: 1, tx: 0, ty: 0, tk: 1 };
+  let lightsCost = 0, lightsLast = 0;
+  function shiftLayer(fo, x0, y0, k0) {
+    const sc = RV.k / k0;
+    const t = Math.abs(sc - 1) < 1e-6 && Math.abs(RV.x - x0) < 0.01 && Math.abs(RV.y - y0) < 0.01 ? null
+      : `translate(${(RV.x - x0 * sc).toFixed(2)},${(RV.y - y0 * sc).toFixed(2)}) scale(${sc.toFixed(5)})`;
+    if (fo.getAttribute('transform') !== t) { if (t) fo.setAttribute('transform', t); else fo.removeAttribute('transform'); }
+  }
+  function shiftLayers() { shiftLayer(lightsFO, LV.lx, LV.ly, LV.lk); shiftLayer(townsFO, LV.tx, LV.ty, LV.tk); }
+  function schedLights() {
+    if (lightsReq) return;
+    const gap = lightsCost < 5 ? 0 : Math.min(350, lightsCost * 4);
+    const wait = lightsLast + gap - performance.now();
+    lightsReq = wait > 2 ? setTimeout(() => { lightsReq = requestAnimationFrame(drawLights); }, wait) : requestAnimationFrame(drawLights);
+  }
+  const reqLights = () => { townsForce = true; schedLights(); };
   function rng(seed) {
     return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
@@ -5507,15 +5584,53 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     }
     return cv;
   }
+  // города, значки объектов: перерисовать только их (огни ночью от хода игры не меняются)
+  let townsReq = 0, townsLast = 0, townsSig = '';
+  function townSignature() {
+    if (!S) return '';
+    const r = svgBox();
+    let sg = Math.round(RV.x) + ',' + Math.round(RV.y) + ',' + RV.k.toFixed(5) + ',' + r.width + 'x' + r.height + '|' + ui.city + '|' + ui.asset + '|' + ui.mapMode + '|' + mapStyle + '|' + warsOf(S.player).join() + '|' + (ui.mapMode === 'res' ? Math.floor(S.day / 30) : '');
+    for (const id of IDS) { const o = S.occ[id]; sg += S.terr[id].owner; if (o) sg += o.o + o.c.length; }
+    for (const a of ASSETS) sg += '|' + Math.round(astHp(a));
+    sg += '|' + (S.towns || []).map(u => u.lv + (u.bld ? 'b' : '')).join() + '|' + Object.keys(S.city || {}).length;
+    return sg;
+  }
+  function reqTowns() {
+    if (lightsReq || townsReq) return;   // уже запрошено
+    const wait = townsLast + 250 - performance.now();   // не чаще 4 раз в секунду
+    townsReq = wait > 0 ? setTimeout(() => { townsReq = requestAnimationFrame(drawTowns); }, wait) : requestAnimationFrame(drawTowns);
+  }
+  function drawTowns(force) {
+    townsReq = 0;
+    const towns = !!S && mode === 'play';
+    if (townsFO.style.display !== (towns ? '' : 'none')) townsFO.style.display = towns ? '' : 'none';
+    if (!towns) return;
+    const sg = townSignature();
+    if (force !== true && sg === townsSig) return;
+    townsSig = sg; townsLast = performance.now();
+    const { width: W, height: H } = svgBox(), dpr = Math.min(2, devicePixelRatio || 1);
+    drawMinorNames(sizeCanvas(townsCv, townsFO, W, H, dpr), RV.k / fitK, RV.k, RV.x, RV.y, W, H);
+    LV.tx = RV.x; LV.ty = RV.y; LV.tk = RV.k;
+    shiftLayer(townsFO, LV.tx, LV.ty, LV.tk);
+  }
   function drawLights() {
     lightsReq = 0;
-    const W = svg.clientWidth || svg.parentNode.clientWidth, H = svg.clientHeight || svg.parentNode.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
-    const k = view.k, z = k / fitK, ox = view.x, oy = view.y;
-    const towns = !!S && mode === 'play';
-    townsFO.style.display = towns ? '' : 'none';
-    if (towns) drawMinorNames(sizeCanvas(townsCv, townsFO, W, H, dpr), z, k, ox, oy, W, H);
+    const t0 = performance.now();
+    try { drawLightsNow(); } finally {
+      const t1 = performance.now();
+      lightsCost = lightsCost * 0.6 + (t1 - t0) * 0.4; lightsLast = t1;
+    }
+  }
+  function drawLightsNow() {
+    const { width: W, height: H } = svgBox(), dpr = Math.min(2, devicePixelRatio || 1);
+    const k = RV.k, z = k / fitK, ox = RV.x, oy = RV.y;
+    drawTowns(townsForce);
+    townsForce = false;
     const show = !!NIGHT && isNight() && !!S && (mode !== 'play' || ui.mapMode === 'pol');
-    lightsFO.style.display = show ? '' : 'none';
+    const disp = show ? '' : 'none';
+    if (lightsFO.style.display !== disp) lightsFO.style.display = disp;
+    LV.lx = ox; LV.ly = oy; LV.lk = k;
+    shiftLayer(lightsFO, ox, oy, k);
     if (!show) return;
     if (!LT) buildLights();
     const c = sizeCanvas(lightsCv, lightsFO, W, H, dpr);
@@ -5524,14 +5639,15 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     const nx = Math.ceil(M.w * kL / TILE), ny = Math.ceil(M.h * kL / TILE);
     const tx0 = Math.max(0, Math.floor(-ox / ts)), tx1 = Math.min(nx - 1, Math.floor((W - ox) / ts));
     const ty0 = Math.max(0, Math.floor(-oy / ts)), ty1 = Math.min(ny - 1, Math.floor((H - oy) / ts));
-    const until = performance.now() + 9;   // новые плитки — не дольше 9 мс за кадр, остальные дорисуются в следующих
+    let until = 0, made = 0;   // новые плитки — не дольше 9 мс за кадр (но хотя бы одна), остальные дорисуются в следующих
     let drawn = 0, missing = false;
     for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         const key = lv + ':' + tx + ':' + ty;
         let cv = tiles.get(key);
         if (cv === undefined) {
-          if (performance.now() > until) { missing = true; continue; }
+          if (made && performance.now() > until) { missing = true; continue; }
+          if (!made++) until = performance.now() + 9;
           cv = renderTile(lv, tx, ty);
           tiles.set(key, cv);
           if (tiles.size > TILE_MAX) tiles.delete(tiles.keys().next().value);
@@ -5543,7 +5659,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       }
     }
     LT.drawn = drawn;
-    if (missing) reqLights();
+    if (missing && !lightsReq) lightsReq = requestAnimationFrame(drawLights);   // остальные плитки — в следующем кадре (города заново не рисуем)
   }
   // ---------- значки на карте: месторождения, заводы, торговые пути ----------
   // месторождения: столько значков, какой уровень, разбросаны по стране (всегда одинаково)
@@ -6320,8 +6436,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     gBattles.textContent = '';
     gBars.textContent = '';
     if (!S || mode !== 'play') return;
-    const P = S.player, k = view.k;
-    const scr = (x, y) => [x * k + view.x, y * k + view.y];
+    const P = S.player, k = RV.k;
+    const scr = (x, y) => [x * k + RV.x, y * k + RV.y];
     const sp = id => scr(T[id].lx, T[id].ly);
     const bars = [];
     for (const b of S.battles) {
@@ -6346,7 +6462,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       }
     }
     // вблизи у фронта стоят значки с числами и полосками силы — полоска боя там только мешает
-    if (view.k / fitK >= 1.6) bars.length = 0;
+    if (RV.k / fitK >= 1.6) bars.length = 0;
     for (const [[x, y], us, them] of bars) {
       const share = us / Math.max(1, us + them);
       const g = el('g', { transform: `translate(${(x - 26).toFixed(1)},${(y - 30).toFixed(1)})`, class: 'bbar' }, gBars);
@@ -6358,7 +6474,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     }
     for (const m of S.marches) if (m.owner === P) arrow(sp(m.from), sp(m.to), 'ar-move', 2.4);
     // котлы: значок посередине — сколько окружено и сколько дней ещё продержатся
-    if (view.k / fitK >= 1.15) {
+    if (RV.k / fitK >= 1.15) {
       for (const pk of S.pk || []) {
         let sx = 0, sy = 0;
         for (const ci of pk.cells) { const [x, y] = cxy(ci); sx += x; sy += y; }
@@ -6491,13 +6607,13 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   }
   function renderUnits() {
     const used = new Set(), taps = [];
-    const z = S ? view.k / fitK : 0;
+    const z = S ? RV.k / fitK : 0;
     if (S && mode === 'play' && z >= 1.15) placeMarks(used, taps, z >= 1.6);
     for (const [k, m] of MK) if (!used.has(k)) { m.g.remove(); MK.delete(k); }
     renderTaps(taps);
   }
   function placeMarks(used, taps, nums) {
-    const P = S.player, k = view.k, R = svg.getBoundingClientRect(), W = R.width, H = R.height;
+    const P = S.player, k = RV.k, R = svgBox(), W = R.width, H = R.height;
     const me = new Set(P ? [P, ...alliesOf()] : []);
     const claimed = new Set(), at = new Map();
     const GAP = 125;   // флажки примерно через столько пикселей
@@ -6505,10 +6621,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     for (const run of OCC_RUNS.concat(WF_RUNS)) {
       if (count > 260) break;
       const bb = run.bb || (run.bb = bboxOf(run.pts));
-      if (bb[2] * k + view.x < -40 || bb[0] * k + view.x > W + 40 || bb[3] * k + view.y < -40 || bb[1] * k + view.y > H + 40) continue;
+      if (bb[2] * k + RV.x < -40 || bb[0] * k + RV.x > W + 40 || bb[3] * k + RV.y < -40 || bb[1] * k + RV.y > H + 40) continue;
       const sd = sidesOf(run);
       if (!sd) continue;
-      const sp = run.pts.map(q => [q[0] * k + view.x, q[1] * k + view.y]);
+      const sp = run.pts.map(q => [q[0] * k + RV.x, q[1] * k + RV.y]);
       const cum = [0];
       for (let i = 1; i < sp.length; i++) cum.push(cum[i - 1] + Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]));
       const L = cum[cum.length - 1];
@@ -6539,7 +6655,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     const atC = (arr, i) => (arr.length ? cxy(arr[clamp(Math.round(i), 0, arr.length - 1)]) : null);
     const put1 = (key, pt, sv) => {
       if (!pt) return;
-      const x = pt[0] * k + view.x, y = pt[1] * k + view.y;
+      const x = pt[0] * k + RV.x, y = pt[1] * k + RV.y;
       if (!onScreen(x, y)) return;
       const big = nums && sv.num > 0 && !claimed.has(sv.key);
       if (big) claimed.add(sv.key);
@@ -6607,11 +6723,12 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     renderBattles();
   });
 
+  // вспышка земли: светлый слой поверх на долю секунды (фильтр яркости по целой стране рисовать слишком дорого)
+  const gFlash = $('#flashes');
   function flash(id) {
-    const p = paths[id];
-    p.classList.remove('flash');
-    void p.getBBox();
-    p.classList.add('flash');
+    if (!T[id] || !gFlash || gFlash.childElementCount > 10) return;
+    const p = el('path', { d: T[id].d, class: 'tflash' }, gFlash);
+    setTimeout(() => p.remove(), 950);
   }
 
   // ---------- ввод: клики, перетаскивание, зум, рисование ----------
@@ -6630,7 +6747,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   svg.addEventListener('pointerdown', e => {
     svg.setPointerCapture(e.pointerId);
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const r = svg.getBoundingClientRect();
+    const r = svgBox();
     if (ptrs.size === 1) {
       moved = false;
       downId = idFrom(e.target);
@@ -6654,7 +6771,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   svg.addEventListener('pointermove', e => {
     if (!ptrs.has(e.pointerId)) { hover(e); return; }
     ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const r = svg.getBoundingClientRect();
+    const r = svgBox();
     if (ptrs.size === 2 && pinch) {
       const [p1, p2] = [...ptrs.values()];
       const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
@@ -6679,7 +6796,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     if (drag) {
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!moved && Math.hypot(dx, dy) > 6) { moved = true; svg.classList.add('dragging'); hideTip(); }
-      if (moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; applyView(); }
+      if (moved) { view.x = drag.vx + dx; view.y = drag.vy + dy; moveView(); }
     }
   });
   const up = e => {
@@ -6706,7 +6823,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   svg.addEventListener('pointercancel', up);
   svg.addEventListener('wheel', e => {
     e.preventDefault();
-    const r = svg.getBoundingClientRect();
+    const r = svgBox();
     zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
   }, { passive: false });
   svg.addEventListener('pointerleave', hideTip);
@@ -6825,12 +6942,13 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   let TOWN_HITS = [];
   function cityAt(xy) {
     if (!xy || !S) return null;
-    const k = view.k, sx = xy[0] * k + view.x, sy = xy[1] * k + view.y;
+    const k = RV.k, sx = xy[0] * k + RV.x, sy = xy[1] * k + RV.y;
+    const tsx = xy[0] * LV.tk + LV.tx, tsy = xy[1] * LV.tk + LV.ty;   // значки на картинке городов — там, где их нарисовали
     let best = null, bd = 11 * 11;
-    for (const [x, y, s] of TOWN_HITS) { const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < bd) { bd = d; best = s; } }
+    for (const [x, y, s] of TOWN_HITS) { const d = (x - tsx) ** 2 + (y - tsy) ** 2; if (d < bd) { bd = d; best = s; } }
     for (const e of cityEls) {
       if (!e.vis || !e.c.set) continue;
-      const x = e.c.x * k + view.x, y = e.c.y * k + view.y, d = (x - sx) ** 2 + (y - sy) ** 2;
+      const x = e.c.x * k + RV.x, y = e.c.y * k + RV.y, d = (x - sx) ** 2 + (y - sy) ** 2;
       if (d < bd) { bd = d; best = e.c.set; }
     }
     return best;
@@ -6838,7 +6956,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   // клик по ключевому объекту
   function assetAt(xy) {
     if (!xy || !S) return null;
-    const sx = xy[0] * view.k + view.x, sy = xy[1] * view.k + view.y;
+    const sx = xy[0] * LV.tk + LV.tx, sy = xy[1] * LV.tk + LV.ty;
     let best = null, bd = 13 * 13;
     for (const [x, y, a] of ASSET_HITS) { const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < bd) { bd = d; best = a; } }
     return best;
@@ -6978,9 +7096,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   function positionAnnexBar() {
     const ab = $('#annexBar');
     if (ab.hidden) return;
-    if (innerWidth > 760) { const nb = $('#navbar'); ab.style.bottom = (nb.hidden ? 12 : nb.getBoundingClientRect().height + 18) + 'px'; return; }
-    const nav = $('#navbar').hidden ? 0 : $('#navbar').getBoundingClientRect().height;
-    ab.style.bottom = nav + 8 + 'px';
+    if (!window.ResizeObserver) BH.nav = -1;
+    if (innerWidth > 760) { const nb = $('#navbar'); setBottom(ab, nb.hidden ? 12 : navH() + 18); return; }
+    const nav = $('#navbar').hidden ? 0 : navH();
+    setBottom(ab, nav + 8);
   }
 
   function addCells(id, list) {
@@ -7277,7 +7396,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     if (!R) return;
     if (mode !== 'play' || !S) { bombStop(); return; }
     const t = clamp((ts - R.t0) / R.dur, 0, 1);
-    const k = view.k, z = k / fitK;
+    const k = RV.k, z = k / fitK;
     const sc = clamp(0.62 + z * 0.06, 0.7, 1.15);
     const p = bez(R, t), p2 = bez(R, Math.min(1, t + 0.01)), p1 = bez(R, Math.max(0, t - 0.01));
     let ux = p2[0] - p1[0], uy = p2[1] - p1[1];
@@ -7286,7 +7405,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     const ang = Math.atan2(uy, ux) * 180 / Math.PI;
     // плавно появляются и улетают
     const op = Math.min(1, t / 0.08, (1 - t) / 0.08);
-    const sx0 = p[0] * k + view.x, sy0 = p[1] * k + view.y;
+    const sx0 = p[0] * k + RV.x, sy0 = p[1] * k + RV.y;
     R.lay.tr.textContent = '';
     R.planes.forEach((pl, i) => {
       const [ox, oy] = pl.off;
@@ -7297,10 +7416,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       pl.sh.setAttribute('transform', `translate(${(x + 16 * sc).toFixed(1)},${(y + 21 * sc).toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${(sc * 0.9).toFixed(2)})`);
       pl.g.style.opacity = op; pl.sh.style.opacity = op * 0.9;
       // след от моторов: точки в мировых координатах, чтобы ехал вместе с картой
-      pl.trail.push([(x - view.x) / k, (y - view.y) / k]);
+      pl.trail.push([(x - RV.x) / k, (y - RV.y) / k]);
       if (pl.trail.length > 26) pl.trail.shift();
       if (pl.trail.length > 2 && op > 0.05) {
-        const d = 'M' + pl.trail.map(q => (q[0] * k + view.x).toFixed(1) + ',' + (q[1] * k + view.y).toFixed(1)).join('L');
+        const d = 'M' + pl.trail.map(q => (q[0] * k + RV.x).toFixed(1) + ',' + (q[1] * k + RV.y).toFixed(1)).join('L');
         el('path', { d, class: 'pl-trail', style: `opacity:${(op * 0.8).toFixed(2)}` }, R.lay.tr);
       }
       pl.pos = [x, y];
@@ -7309,16 +7428,16 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     while (R.drops.length && R.drops[0].t <= t) {
       const d = R.drops.shift();
       let best = R.planes[0], bd = Infinity;
-      const tx = d.x * k + view.x, ty = d.y * k + view.y;
+      const tx = d.x * k + RV.x, ty = d.y * k + RV.y;
       for (const pl of R.planes) { const dd = (pl.pos[0] - tx) ** 2 + (pl.pos[1] - ty) ** 2; if (dd < bd) { bd = dd; best = pl; } }
-      const from = [(best.pos[0] - view.x) / k, (best.pos[1] - view.y) / k];
+      const from = [(best.pos[0] - RV.x) / k, (best.pos[1] - RV.y) / k];
       R.bombs.push({ from, to: [d.x, d.y], t0: ts, e: el('ellipse', { rx: 2.6, ry: 1.4, class: 'bomb' }, R.lay.bo) });
       SFX.play('whistle');
     }
     R.bombs = R.bombs.filter(b => {
       const f = clamp((ts - b.t0) / 600, 0, 1), e = f * f;   // падает с ускорением
       const wx = b.from[0] + (b.to[0] - b.from[0]) * e, wy = b.from[1] + (b.to[1] - b.from[1]) * e;
-      const x = wx * k + view.x, y = wy * k + view.y;
+      const x = wx * k + RV.x, y = wy * k + RV.y;
       b.e.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${ang.toFixed(1)}) scale(${(1.2 - f * 0.6).toFixed(2)})`);
       if (f < 1) return true;
       b.e.remove();
@@ -7398,7 +7517,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   function strikeClear() { for (const R of STRIKES) R.lay.remove(); STRIKES.length = 0; }
   function strikeTick(ts) {
     if (mode !== 'play' || !S) { strikeClear(); return; }
-    const k = view.k, sc = clamp(0.6 + (k / fitK) * 0.05, 0.7, 1.1);
+    const k = RV.k, sc = clamp(0.6 + (k / fitK) * 0.05, 0.7, 1.1);
     for (let r = STRIKES.length - 1; r >= 0; r--) {
       const R = STRIKES[r];
       R.tr.textContent = '';
@@ -7436,7 +7555,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
           strikeBlast(bx, by, sc, it.msl);
           if (it.msl) boom(bx + (Math.random() - 0.5) * 12 * sc, by + (Math.random() - 0.5) * 10 * sc, true);
           SFX.play('boom', it.msl ? 1.15 : 0.8, { pan: panX(bx) });
-          if (R.live) { strikeHit(R.st, it.sh); renderPanel(true); reqLights(); }
+          if (R.live) { strikeHit(R.st, it.sh); renderPanel(true); reqTowns(); }
         } else {
           if (onScreen(x, y)) { const g = el('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${(sc * 0.55).toFixed(2)})`, class: 'blast' }, gFx); el('circle', { r: 15, class: 'bl-flash' }, g); el('circle', { r: 6, class: 'bl-ring' }, g); setTimeout(() => g.remove(), 900); }
           SFX.play('intercept', 0, { pan: panX(x) });
@@ -7539,12 +7658,19 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   }
 
   // на телефоне панель действий — над нижней панелью
+  // высоты нижних панелей: браузер сам сообщает, когда они меняются (мерить их каждый день — дорого)
+  const BH = { nav: -1, panel: -1 };
+  const navH = () => { if (BH.nav < 0) BH.nav = $('#navbar').getBoundingClientRect().height; return BH.nav; };
+  const panelH = () => { if (BH.panel < 0) BH.panel = panel.getBoundingClientRect().height; return BH.panel; };
+  const setBottom = (elm, v) => { const t = v + 'px'; if (elm.style.bottom !== t) elm.style.bottom = t; };
   function positionBar() {
     // панель штурма — над нижней панелью разделов
-    if (innerWidth > 760) { const nb = $('#navbar'); bar.style.bottom = (nb.hidden ? 12 : nb.getBoundingClientRect().height + 18) + 'px'; return; }
+    const hasRO = !!window.ResizeObserver;
+    if (!hasRO) BH.nav = BH.panel = -1;
+    if (innerWidth > 760) { const nb = $('#navbar'); setBottom(bar, nb.hidden ? 12 : navH() + 18); return; }
     const open = !panel.hidden && !panel.classList.contains('empty');
-    const nav = $('#navbar').hidden ? 0 : $('#navbar').getBoundingClientRect().height;
-    bar.style.bottom = (open ? panel.getBoundingClientRect().height + nav : nav) + 8 + 'px';
+    const nav = $('#navbar').hidden ? 0 : navH();
+    setBottom(bar, (open ? panelH() + nav : nav) + 8);
   }
 
   // ---------- нижняя панель разделов ----------
@@ -7687,6 +7813,14 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
 
   // ---------- интерфейс ----------
   const panel = $('#panel');
+  if (window.ResizeObserver) {
+    const boxH = e => { const b = e.borderBoxSize && (e.borderBoxSize[0] || e.borderBoxSize); return b && b.blockSize !== undefined ? b.blockSize : e.target.getBoundingClientRect().height; };
+    const ro = new ResizeObserver(es => {
+      for (const e of es) { if (e.target === panel) BH.panel = boxH(e); else BH.nav = boxH(e); }
+      positionBar(); positionAnnexBar();
+    });
+    ro.observe($('#navbar')); ro.observe(panel);
+  }
 
   function renderTop() {
     const me = S.player;
@@ -7720,7 +7854,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     $('#tbTerr').textContent = `${terrOf(me).length} / ${IDS.length}`;
     $('#tbDate').textContent = dateStr(S.day);
     const dd = dOf(S.day), dim = new Date(Date.UTC(dd.getUTCFullYear(), dd.getUTCMonth() + 1, 0)).getUTCDate();
-    $('#tbMonth').style.width = Math.round(100 * (dd.getUTCDate() - 1) / Math.max(1, dim - 1)) + '%';
+    const mo = 'scaleX(' + ((dd.getUTCDate() - 1) / Math.max(1, dim - 1)).toFixed(3) + ')';
+    if ($('#tbMonth').style.transform !== mo) $('#tbMonth').style.transform = mo;
     const wars = warsOf(me);
     $('#tbWars').textContent = wars.length;
     $('#tbWarsBox').title = wars.length ? 'Воюют с вами: ' + wars.map(nName).join(', ') : 'Ни одна страна не воюет с вами';
@@ -8272,11 +8407,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     checkQuests();
     if (mapSignature() !== mapSig) renderMap();
     else { updateBadgeTexts(); renderBattles(); renderOcc(); renderSel(); colorCities(); syncWarFronts(); if (syncLabels()) { placeLabels(); placeBadges(); } }
-    reqLights();   // точки городов перекрашиваются, когда их занимают
+    reqTowns();   // точки городов перекрашиваются, когда их занимают
     renderTop();
     renderPanel();
     renderFronts();
-    reqLights();
     renderNews();
     renderActionBar();
   }
@@ -9358,7 +9492,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   $('#search').addEventListener('input', renderNationList);
   $('#lbNew').onclick = () => toStart();
   $('#lbRules').onclick = () => showModal(RULES.replace('В бой!', 'Понятно'), { '#mOk': closeModal });
-  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.8</h2><ul class="news-list">
+  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.9</h2><ul class="news-list">
+      <li><b>⚡ Быстрее:</b> во время войны карта рисуется заметно плавнее, особенно в Firefox. Огни и названия городов больше не перерисовываются каждый день, мигающие кнопки больше не тормозят карту. На слабом ПК, пока карту тянут, она сдвигается готовой картинкой и дорисовывается чуть позже.</li>
       <li><b>⚖ Спорные земли:</b> Крым, Абхазия и Южная Осетия — теперь отдельные земли. Крым в начале у России, Украина считает его своим. Абхазия и Южная Осетия — маленькие непризнанные страны (за них тоже можно играть), их защищает Россия, а Грузия считает их своими. На карте они заштрихованы цветом страны, которая их требует. Претендент может потребовать землю назад без боя, а повод для войны у него есть всегда. Владелец может купить признание.</li>
       <li><b>🔊 Живые звуки:</b> у звуков появилось эхо и объём. Взрыв слева слышно слева, справа — справа. Война начинается с барабанов и горна, победа — с фанфар. Ракеты ревут, дроны тарахтят, обломки трещат. Если ваш бой идёт за краем экрана, издалека доносится канонада — с той стороны, где бой.</li>
       <li><b>🎯 Ключевые объекты:</b> у стран появились настоящие «сокровища» на своих местах — шахты Донбасса и Рура, нефть Сибири, Аравии и Техаса, НПЗ, порты Роттердама и Шанхая, АЭС, заводы чипов Тайваня — всего больше сотни. Они дают заметную часть дохода и ресурсы. Захватил клетку объекта — его доход твой.</li>
@@ -9488,7 +9623,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     if (b.dataset.zoom === 'home') { goHome(); return; }
     if (b.dataset.zoom === 'sound') { toggleSound(); return; }
     if (b.dataset.zoom === 'troops') { toggleTroops(); return; }
-    const r = svg.getBoundingClientRect();
+    const r = svgBox();
     zoomAt(r.width / 2, r.height / 2, +b.dataset.zoom);
   });
   const modalLocked = () => (S && S.over) || !!modalCard.querySelector('#oYes');
@@ -9513,7 +9648,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     panVx += (dx / len * sp - panVx) * a;
     panVy += (dy / len * sp - panVy) * a;
     if (!panHeld.size && Math.abs(panVx) < 15 && Math.abs(panVy) < 15) { panVx = panVy = 0; panRaf = 0; panLast = 0; return; }
-    if (dt) { view.x += panVx * dt; view.y += panVy * dt; applyView(); }
+    if (dt) { view.x += panVx * dt; view.y += panVy * dt; moveView(); }
     panRaf = requestAnimationFrame(panTick);
   }
   addEventListener('keyup', e => {
@@ -9581,7 +9716,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     showEconomy, showTech, startTech, buildFactory, monthEvents, EVENTS, TECHS, tInc, facCost, techCost, atkMul, SFX, offerQueue, showOffers,
     showMarket, showCourse, prodOf, resNet, costOf, unitNeed, COURSES, tradeRes, buyFrom, buildMills,
     showNations, showRank, rankData, setMapMode, renderNav, goFront, labels, LBL,
-    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _a: { autoFront, autoBand, findPockets, pocketTick, toggleAuto }, _m: { milStats, buildMil, milMonth, milProduce, showMil, milBuildTick, barRec, milPts, barNeed, milNeed, setMilQ, aiMil, milDisc, regionTaken, manpower, unitNeed, ownPanel }, _d: { DISPUTES, claimsOn, claimsVs, claimsOf, protOf, cedeTerr, disputeBox, loadSave, dipCheck, doDip, playerDeclareWar, relAll }, _s: { ASSETS, ASSET_BY, assetInc, astHp, astHolder, strikeAsset, strikeHit, icpt, launchPt, selectAsset, showStrikes, strikeClear, repairAsset, aiStrikes, cxy, save, get STRIKES() { return STRIKES; } }, _c: { SETS, SET_AT, SETS_OF, cityAt, selectCity, cityUp, cityStrike, cityInc, setHolder, setDef, get hits() { return TOWN_HITS; } }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
+    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _a: { autoFront, autoBand, findPockets, pocketTick, toggleAuto }, _m: { milStats, buildMil, milMonth, milProduce, showMil, milBuildTick, barRec, milPts, barNeed, milNeed, setMilQ, aiMil, milDisc, regionTaken, manpower, unitNeed, ownPanel }, _d: { DISPUTES, claimsOn, claimsVs, claimsOf, protOf, cedeTerr, disputeBox, loadSave, dipCheck, doDip, playerDeclareWar, relAll }, _s: { ASSETS, ASSET_BY, assetInc, astHp, astHolder, strikeAsset, strikeHit, icpt, launchPt, selectAsset, showStrikes, strikeClear, repairAsset, aiStrikes, cxy, save, get STRIKES() { return STRIKES; } }, _c: { SETS, SET_AT, SETS_OF, cityAt, selectCity, cityUp, cityStrike, cityInc, setHolder, setDef, get hits() { return TOWN_HITS; } }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, moveView, RV, get vPend() { return vPend; }, set vCost(v) { vCost = v; }, get vCost() { return vCost; }, cityAt, assetAt, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
 
   buildMap();
   toLobby();
