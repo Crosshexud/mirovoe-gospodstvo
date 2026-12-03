@@ -123,6 +123,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .btn-2 { display: inline-flex; align-items: center; gap: 8px; padding: 14px 20px; border-radius: 12px; text-decoration: none; color: var(--text); font-weight: 600; border: 1px solid var(--line); background: rgba(17, 27, 39, 0.7); transition: border-color .2s, transform .2s var(--ease); }
 .btn-2:hover { border-color: var(--gold); transform: translateY(-2px); }
 .meta { margin-top: 16px; font: 500 13px/1.5 var(--mono); color: var(--muted); }
+.news { margin-top: 10px; max-width: 34em; padding: 8px 12px; border-left: 3px solid var(--gold); background: rgba(245, 197, 66, 0.07); border-radius: 0 6px 6px 0; font-size: 14px; line-height: 1.45; color: var(--soft); }
+.news b { color: var(--gold); }
 .shot-main { position: relative; perspective: 1400px; }
 .shot-tilt { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid #2c3b4c; transform-style: preserve-3d; will-change: transform;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(245, 197, 66, 0.12); animation: rise 1.1s .35s var(--ease) both; }
@@ -293,10 +295,11 @@ footer a:hover { color: var(--text); }
           </a>
           <a class="btn-2" href="play.html">▶ Играть в браузере</a>
         </div>
-        <p class="meta rise" style="animation-delay:.65s">Версия <span data-auto="version">0.9</span> · Windows 10 и 11 · без установки, просто запусти</p>
+        <p class="meta rise" style="animation-delay:.65s">Версия <span data-auto="version">0.9.1</span> · Windows 10 и 11 · без установки, просто запусти</p>
+        <p class="news rise" style="animation-delay:.75s"><b>Новое в <span data-auto="version">0.9.1</span>:</b> живой фронт — линия ползёт плавно, вдоль неё флажки и числа войск; карта двигается на WASD</p>
       </div>
       <div class="shot-main">
-        <div class="shot-tilt" id="tilt"><img src="img/night.jpg" alt="Ночная карта Европы: Украина воюет с Россией, линия фронта светится оранжевым, видны огни городов" width="1600" height="900" fetchpriority="high"></div>
+        <div class="shot-tilt" id="tilt"><img src="img/front.jpg" alt="Германия наступает на Польшу: светящаяся линия фронта изгибается, по обе стороны — флажки стран и числа войск, над значками всплывают потери" width="1600" height="900" fetchpriority="high"></div>
       </div>
     </div>
     <a class="scroll-hint" href="#facts" aria-label="Листай вниз"></a>
@@ -321,6 +324,7 @@ footer a:hover { color: var(--text); }
       </div>
       <div class="gallery reveal-x">
         <div class="strip" id="strip" tabindex="0" aria-label="Скриншоты игры, листаются стрелками">
+          <figure><button class="shot-btn" type="button"><img src="img/front.jpg" alt="Живой фронт" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>Живой фронт.</b> Линия ползёт плавно и изгибается, по обе стороны — флажки стран и числа войск. Потери всплывают красным, подкрепления — зелёным.</figcaption></figure>
           <figure><button class="shot-btn" type="button"><img src="img/night.jpg" alt="Ночная карта" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>Ночная карта.</b> Тёмные страны, тысячи огней городов, враги — бордовые, фронт светится.</figcaption></figure>
           <figure><button class="shot-btn" type="button"><img src="img/world.jpg" alt="Весь мир" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>Весь мир.</b> Все войны видно сразу: чужие фронты тусклее, твои — ярче.</figcaption></figure>
           <figure><button class="shot-btn" type="button"><img src="img/alert.jpg" alt="Окно тревоги" loading="lazy" decoding="async" width="1600" height="900"></button><figcaption><b>На вас напали!</b> Игра встаёт на паузу и показывает, кто напал и сколько у него войск у границы.</figcaption></figure>
@@ -415,7 +419,7 @@ footer a:hover { color: var(--text); }
 
 <footer>
   <div class="wrap">
-    <span>Мировое господство · версия <span data-auto="version">0.9</span></span>
+    <span>Мировое господство · версия <span data-auto="version">0.9.1</span></span>
     <span>Карта — Natural Earth, флаги — flag-icons · <a href="https://github.com/Crosshexud/mirovoe-gospodstvo" target="_blank" rel="noopener">GitHub</a></span>
   </div>
 </footer>
