@@ -843,7 +843,7 @@ table.mk td.pr { display: table-cell; }
 .al-go small { opacity: 0.7; font-weight: 400; margin-left: 4px; }
 
 /* ---------- реки, озёра, фронты (днём и ночью) ---------- */
-#water, #wfront, #lightsFO, #lights, #townsFO, #townsCv { pointer-events: none; }
+#water, #wfront, #ofront, #lightsFO, #lights, #townsFO, #townsCv { pointer-events: none; }
 #townsCv { display: block; }
 #lights { display: block; }
 #lakes { fill: #2c536f; stroke: rgba(10, 22, 32, 0.55); stroke-width: 0.6px; vector-effect: non-scaling-stroke; }
@@ -851,7 +851,7 @@ table.mk td.pr { display: table-cell; }
 #riv0 { stroke-width: 1.3px; }
 #riv1 { stroke-width: 1px; }
 #riv2 { stroke-width: 0.8px; }
-#wfront path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+#wfront path, #ofront path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
 .wf-halo { stroke: rgba(255, 70, 30, 0.16); stroke-width: 17px; }
 .wf-glow { stroke: rgba(255, 92, 44, 0.48); stroke-width: 7px; }
 .wf-core { stroke: #ff9466; stroke-width: 2.6px; }
@@ -952,6 +952,12 @@ table.mk td.pr { display: table-cell; }
 .ord-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
 @media (max-width: 760px) { .ord-grid { grid-template-columns: 1fr; } }
 
+/* потери и подкрепления над значками войск */
+.dnum { font: 800 12px var(--font); paint-order: stroke; stroke: rgba(0, 0, 0, 0.8); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; animation: dnum 1.5s ease-out forwards; }
+.dnum.dn { fill: #ff7a5c; }
+.dnum.up { fill: #7be08a; }
+@keyframes dnum { 0% { opacity: 0; transform: translateY(5px); } 14% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
+
 </style>
 </head>
 <body>
@@ -987,6 +993,7 @@ table.mk td.pr { display: table-cell; }
       <g id="water"><path id="lakes"></path><path id="riv0" class="riv"></path><path id="riv1" class="riv"></path><path id="riv2" class="riv"></path></g>
       <g id="roads"></g>
       <g id="wfront"></g>
+      <g id="ofront"></g>
       <g id="selcells"></g>
       <g id="links"></g>
       <g id="hl"></g>
@@ -1371,7 +1378,28 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   }
   for (const id of IDS) { const t = T[id]; t.bd = t.cl.filter(ci => nb4(ci).some(n => cellReg[n] !== t.i)); }
 
-  // клетки по порядку: от ближних к точкам pts к дальним (так ползёт фронт)
+  // плавный шум по клеткам (две «волны»): фронт гнётся естественно, а не ровными кругами.
+  // Наклон шума меньше 1 — поэтому клетки берутся без «островков» впереди фронта.
+  const NZ = (() => {
+    const out = new Float32Array(COLS * ROWS);
+    const hash = (x, y, sd) => {
+      let h = (x * 374761393 + y * 668265263 + sd * 1442695041) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967295 * 2 - 1;
+    };
+    const sm = t => t * t * (3 - 2 * t);
+    const wave = (r, c, w, sd) => {
+      const x = c / w, y = r / w, x0 = Math.floor(x), y0 = Math.floor(y), fx = sm(x - x0), fy = sm(y - y0);
+      const a = hash(x0, y0, sd), b = hash(x0 + 1, y0, sd), d = hash(x0, y0 + 1, sd), e = hash(x0 + 1, y0 + 1, sd);
+      const top = a + (b - a) * fx, bot = d + (e - d) * fx;
+      return top + (bot - top) * fy;
+    };
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) out[r * COLS + c] = (wave(r, c, 14, 1) * 2.2 + wave(r, c, 5, 2) * 0.6) * CS;
+    return out;
+  })();
+  // клетки по порядку: от ближних к точкам pts к дальним (так ползёт фронт).
+  // Расстояния (с шумом) запоминаются в ODIST — по ним линия фронта едет плавно, а не прыгает клетками.
+  const ODIST = new WeakMap();
   function orderByDist(cells, pts) {
     if (!pts.length) return cells.slice();
     const step = Math.max(1, Math.floor(pts.length / 300));
@@ -1381,10 +1409,12 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       const [x, y] = cxy(ci);
       let m = Infinity;
       for (const p of sp) { const dd = (x - p[0]) * (x - p[0]) + (y - p[1]) * (y - p[1]); if (dd < m) m = dd; }
-      return [m, ci];
+      return [Math.sqrt(m) + NZ[ci], ci];
     });
     arr.sort((a, b) => a[0] - b[0]);
-    return arr.map(a => a[1]);
+    const out = arr.map(a => a[1]);
+    ODIST.set(out, arr.map(a => Math.round(a[0] * 10) / 10));
+    return out;
   }
   // откуда идёт наступление: клетки источника на границе с целью (или весь берег, если через море)
   function frontPts(src, dst) {
@@ -2210,7 +2240,13 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       b.att += n; b.com += n;
       if (add.length) {
         const extra = engaged(dst, add.length);
-        b.cells = b.cells.concat(orderByDist(add, playerFrontPts(dst)));
+        const more = orderByDist(add, playerFrontPts(dst)), md = ODIST.get(more);
+        // новые клетки — дальше по очереди, значит и дальше по расстоянию (иначе линия прыгнет назад)
+        if (b.cd && b.cd.length === b.cells.length && md) {
+          const base = (b.cd.length ? b.cd[b.cd.length - 1] : 0) + CS * 0.5 - md[0];
+          b.cd = b.cd.concat(md.map(d => Math.round((d + base) * 10) / 10));
+        } else delete b.cd;
+        b.cells = b.cells.concat(more);
         b.de += extra; b.de0 += extra;
       }
       return b;
@@ -2221,7 +2257,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     for (const ci of ordered) { const [x, y] = cxy(ci); sx += x; sy += y; }
     b = { id: S.nextId++, kind: 'sector', a: P, src, dst, eo: owner(dst), att: n, tk: 0, air: 0, com: n, am: rollAm() * atkMul(P),
       dm: rollDm() * digMult(S.terr[dst].dig, owner(dst)) * defMul(owner(dst)), day0: S.day,
-      aL: 0, dL: 0, cells: ordered, got: 0, de, de0: Math.max(1, de),
+      aL: 0, dL: 0, cells: ordered, cd: ODIST.get(ordered), got: 0, de, de0: Math.max(1, de),
       tx: ordered.length ? sx / ordered.length : T[dst].lx, ty: ordered.length ? sy / ordered.length : T[dst].ly };
     S.battles.push(b);
     return b;
@@ -2313,7 +2349,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     const back = [...T[dst].adj].find(a => owner(a) === o.o);
     if (back) S.terr[back].troops += o.t;
     if (o.o === S.player) note('bad', `↩ Сектор потерян: ${T[dst].name} — гарнизон отошёл`, { id: dst });
-    addSweep(dst, o.c.slice().reverse(), occFill(o.o), 900);
+    addSweep(dst, o.c.slice().reverse(), occFill(o.o), 1600);
     dropOcc(dst);
     for (const b of S.battles.filter(b => b.kind === 'lib' && b.dst === dst)) endBattle(b);
   }
@@ -2324,7 +2360,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     const defender = D.owner;
     if (S.occ[b.dst] && S.occ[b.dst].o !== b.a) evictOcc(b.dst);
     const order = visOrder(b.src, b.dst);
-    addSweep(b.dst, order.slice(Math.floor(VIS.has(b.id) ? VIS.get(b.id) : 0)), landColor(defender), 1000);
+    const s0 = Math.floor(VIS.has(b.id) ? VIS.get(b.id) : 0), od = ODIST.get(order);
+    addSweep(b.dst, order.slice(s0), landColor(defender), 1800, od && od.slice(s0));
     D.owner = b.a; D.troops = Math.max(1, b.att);
     endBattle(b);
     regionTaken(b.dst, defender, b.a);
@@ -2436,7 +2473,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       if (b.kind !== 'sector' || b.dst !== dst || b.a !== P) continue;
       for (let i = Math.floor(VIS.has(b.id) ? VIS.get(b.id) : b.got); i < b.got; i++) shown.delete(b.cells[i]);
     }
-    addSweep(dst, orderByDist(T[dst].cl.filter(ci => !shown.has(ci)), [...shown].map(cxy)), landColor(E), 1100);
+    const rest = orderByDist(T[dst].cl.filter(ci => !shown.has(ci)), [...shown].map(cxy));
+    addSweep(dst, rest, landColor(E), 2000, ODIST.get(rest));
     let tr = o.t;
     for (const b of S.battles.filter(b => b.dst === dst && b.a === P)) { tr += b.att; endBattle(b); }
     for (const b of S.battles.filter(b => b.kind === 'lib' && b.dst === dst)) endBattle(b);
@@ -2457,7 +2495,21 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     }
     // фронт ползёт: сколько клеток сектора уже наши (не быстрее, чем могут пройти войска)
     const byFight = b.de <= 0 ? b.cells.length : Math.floor(b.cells.length * (1 - b.de / b.de0));
-    const bySpeed = Math.floor((S.day - b.day0 + 1) * Math.max(4, b.cells.length / 7) * (b.spd || 1) * frontSpd(b.a));
+    let bySpeed;
+    const cd = b.cd && b.cd.length === b.cells.length ? b.cd : null;
+    if (cd && cd.length) {
+      // по расстоянию: за день войска проходят 1.3–3.2 клетки (смотря какой глубины сектор), без сопротивления —
+      // почти вдвое быстрее (преследование). «Разрешённая» глубина не убегает от линии дальше полутора переходов
+      const step = clamp((cd[cd.length - 1] - cd[0]) / 14, CS * 1.3, CS * 3.2) * (b.de <= 0 ? 1.8 : 1) * (b.spd || 1) * frontSpd(b.a);
+      const here = b.got ? cd[b.got - 1] : cd[0] - step * 0.5;
+      const was = b.reach === undefined ? cd[0] - step * 0.5 : b.reach;
+      b.reach = Math.min(was + step, here + step * 1.5);
+      // впереди разрыв (кусок сектора отдельно, например остров) — войска добираются туда за пару дней, а не стоят
+      if (b.got < cd.length && cd[b.got] > b.reach) b.reach = Math.max(b.reach, Math.min(cd[b.got] + step * 0.5, was + Math.max(step, (cd[b.got] - was) / 2)));
+      let k = b.got;
+      while (k < cd.length && cd[k] <= b.reach) k++;
+      bySpeed = k;
+    } else bySpeed = Math.floor((S.day - b.day0 + 1) * Math.max(3, b.cells.length / 10) * (b.spd || 1) * frontSpd(b.a));
     const want = Math.min(byFight, bySpeed);
     while (b.got < want) occupyCell(b.dst, b.cells[b.got++]);
     notifyReady(b.dst);
@@ -2496,7 +2548,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     if (!o.c.length || g <= 0) {
       if (o.o === P) note('bad', `🔥 Сектор потерян: ${nm}. ${nName(b.a)} отбил свою землю`, { toast: true, id: b.dst });
       const pend = (b.popped || []).slice(Math.floor(VIS.get(b.id) || 0));
-      addSweep(b.dst, pend.concat(o.c.slice().reverse()), occFill(o.o), 900);
+      addSweep(b.dst, pend.concat(o.c.slice().reverse()), occFill(o.o), 1600);
       const back = [...T[b.dst].adj].find(x => owner(x) === o.o);
       if (back && g > 0) S.terr[back].troops += g;
       dropOcc(b.dst);
@@ -2512,6 +2564,18 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     }
   }
 
+  // бой за всю территорию: фронт идёт не быстрее, чем могут пройти войска (как у штурма игрока).
+  // b.rp — какую долю территории войска уже успели пройти (0..1)
+  function regionAdvance(b, D) {
+    const od = ODIST.get(visOrder(b.src, b.dst));
+    if (!od || !od.length) { b.rp = 1; return; }
+    const step = clamp((od[od.length - 1] - od[0]) / 14, CS * 1.3, CS * 3.2) * (D.troops <= 0 ? 1.8 : 1) * frontSpd(b.a);
+    b.reach = (b.reach === undefined ? od[0] - step * 0.5 : b.reach) + step;
+    let lo = 0, hi = od.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (od[m] <= b.reach) lo = m + 1; else hi = m; }
+    b.rp = lo / od.length;
+  }
+
   function battleDay(b) {
     if (b.kind === 'lib') { libDay(b); return; }
     const D = S.terr[b.dst];
@@ -2519,10 +2583,12 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     if (D.owner === b.a) { D.troops += b.att; endBattle(b); return; }   // территорию уже взяли
     if (!atWar(b.a, D.owner)) { if (b.kind === 'sector') sectorEnd(b); else retreat(b); return; }   // мир
     if (b.kind === 'sector') { sectorDay(b); return; }
-    if (D.troops <= 0) { capture(b); return; }
+    regionAdvance(b, D);
+    // защитников не осталось — территория переходит, только когда фронт дошёл до конца
+    if (D.troops <= 0) { if (b.rp >= 1) capture(b); return; }
     const r = attackDay(b, D.troops);
     D.troops = r.def; b.aL += r.aLoss; b.dL += r.dLoss;
-    if (D.troops <= 0 && bStr(b) > 0) { capture(b); return; }
+    if (D.troops <= 0 && bStr(b) > 0 && b.rp >= 1) { capture(b); return; }
     if (bStr(b) <= b.com * RETREAT) {
       const P = S.player, nm = T[b.dst].name;
       if (b.a === P) note('bad', `❌ Штурм провален: ${nm}. Наши потери: ${fmt(b.aL)}, у врага: ${fmt(b.dL)}`, { toast: true, id: b.dst });
@@ -3072,15 +3138,21 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   }
 
   // главный цикл: время идёт, пока не пауза и не открыто окно
-  let acc = 0, lastTs = 0, lastSave = 0, lastOccDraw = 0;
+  let acc = 0, lastTs = 0, lastSave = 0, lastOccDraw = 0, occCost = 0;
   function loop(ts) {
     requestAnimationFrame(loop);
     const dt = Math.min(250, ts - (lastTs || ts));
     lastTs = ts;
     if (mode === 'lobby') { lobbyTick(ts); return; }
     if (!S || mode !== 'play') return;
-    // плавность фронта: картинка догоняет игру, ~30 кадров в секунду
-    if (stepVisual(dt) && ts - lastOccDraw > 30) { renderOcc(); lastOccDraw = ts; }
+    tickNums(dt);
+    // плавность фронта: картинка догоняет игру — каждый кадр, если рисуется быстро, иначе ~30 кадров в секунду
+    if (stepVisual(dt) && ts - lastOccDraw > (occCost > 7 ? 30 : 12)) {
+      const t0 = performance.now();
+      renderOcc();
+      occCost = occCost * 0.8 + (performance.now() - t0) * 0.2;
+      lastOccDraw = ts;
+    }
     if (S.over || speed === 0 || !modal.hidden) return;
     acc += dt * SPEEDS[speed] / 1000;
     let days = 0;
@@ -4384,12 +4456,27 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   }
 
   // линии фронта всех войн светятся: наши — ярко-оранжевым, чужие — тусклее
-  const gWF = $('#wfront');
+  const gWF = $('#wfront'), gOF = $('#ofront');
   const NIX = new Map(NATION_IDS.map((n, i) => [n, i + 1]));
   const wfHold = new Uint16Array(COLS * ROWS);
   let wfSig = '';
   // общие участки границ соседних стран (точно по контурам карты): по ним идёт фронт, пока нет оккупации
   const BORDERS = [];
+  // ближайшая к точке клетка территории ri — по ней видно, кто сейчас держит землю у границы
+  function nearCell(x, y, ri) {
+    const c0 = Math.floor(x / CS), r0 = Math.floor(y / CS);
+    let best = -1, bd = Infinity;
+    for (let r = r0 - 2; r <= r0 + 2; r++) {
+      for (let c = c0 - 2; c <= c0 + 2; c++) {
+        if (r < 0 || r >= ROWS || c < 0 || c >= COLS) continue;
+        const ci = r * COLS + c;
+        if (cellReg[ci] !== ri) continue;
+        const dx = (c + 0.5) * CS - x, dy = (r + 0.5) * CS - y, dd = dx * dx + dy * dy;
+        if (dd < bd) { bd = dd; best = ci; }
+      }
+    }
+    return best;
+  }
   (function buildBorders() {
     const first = new Map(), pairs = new Map();
     for (const id of IDS) {
@@ -4412,22 +4499,32 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     for (const [pk, arr] of pairs) {
       const adj = new Map(), used = new Uint8Array(arr.length / 2);
       for (let e = 0; e < arr.length / 2; e++) for (const q of [arr[2 * e], arr[2 * e + 1]]) { let l = adj.get(q); if (!l) adj.set(q, l = []); l.push(e); }
-      let d = '';
+      const lines = [];
       const walk = (q, e) => {
-        let line = 'M' + q;
+        const line = [q];
         while (e !== undefined && !used[e]) {
           used[e] = 1;
           q = arr[2 * e] === q ? arr[2 * e + 1] : arr[2 * e];
-          line += 'L' + q;
+          line.push(q);
           const l = adj.get(q);
           e = l.length === 2 ? (l[0] === e ? l[1] : l[0]) : undefined;
         }
-        d += line;
+        if (line.length > 1) lines.push(line.map(p => p.split(',').map(Number)));
       };
       for (const [q, l] of adj) if (l.length !== 2) for (const e of l) if (!used[e]) walk(q, e);
       for (let e = 0; e < used.length; e++) if (!used[e]) walk(arr[2 * e], e);
       const [a, b] = pk.split(' ');
-      BORDERS.push([a, b, T[a].i, T[b].i, d]);
+      const ia = T[a].i, ib = T[b].i;
+      const sc = lines.map(L => {
+        const out = new Int32Array((L.length - 1) * 2);
+        for (let k = 0; k + 1 < L.length; k++) {
+          const mx = (L[k][0] + L[k + 1][0]) / 2, my = (L[k][1] + L[k + 1][1]) / 2;
+          out[2 * k] = nearCell(mx, my, ia);
+          out[2 * k + 1] = nearCell(mx, my, ib);
+        }
+        return out;
+      });
+      BORDERS.push([a, b, ia, ib, lines.map(L => 'M' + L.map(p => p.join(',')).join('L')).join(''), lines, sc]);
     }
   })();
   function rdpLine(pts, eps) {
@@ -4445,6 +4542,22 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     }
     return pts.filter((_, i) => keep[i]);
   }
+  let WF_RUNS = [];   // участки фронта по границам (мировые координаты) — вдоль них стоят флажки
+  // с какой стороны линии территория ri: +1 — по нормали (-ty, tx), −1 — с другой стороны
+  function runSign(pts, ri) {
+    const m = pts.length >> 1, a = pts[Math.max(0, m - 1)], b = pts[Math.min(pts.length - 1, Math.max(1, m))];
+    let nx = a[1] - b[1], ny = b[0] - a[0];
+    const l = Math.hypot(nx, ny) || 1;
+    nx /= l; ny /= l;
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    for (const d of [0.7, 1.4, 2.2]) {
+      for (const sg of [1, -1]) {
+        const c = Math.floor((mx + nx * d * CS * sg) / CS), r = Math.floor((my + ny * d * CS * sg) / CS);
+        if (r >= 0 && r < ROWS && c >= 0 && c < COLS && cellReg[r * COLS + c] === ri) return sg;
+      }
+    }
+    return 1;
+  }
   function syncWarFronts() {
     const on = !!S && mode === 'play';
     let sig = mapStyle, wars = false;
@@ -4455,7 +4568,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     if (sig === wfSig) return;
     wfSig = sig;
     gWF.textContent = '';
-    if (!wars) return;
+    WF_RUNS = [];
+    if (!wars) { renderUnits(); return; }
     const P = S.player, me = new Set([P, ...alliesOf()].map(n => NIX.get(n)));
     for (const id of IDS) { const h = NIX.get(S.terr[id].owner); for (const ci of T[id].cl) wfHold[ci] = h; }
     for (const id in S.occ) { const o = S.occ[id], h = NIX.get(o.o); for (const ci of o.c) wfHold[ci] = h; }
@@ -4466,59 +4580,43 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
       if (v === undefined) { v = S.nations[NATION_IDS[a - 1]].wars.includes(NATION_IDS[b - 1]) ? (me.has(a) || me.has(b) ? 2 : 1) : 0; pairs.set(key, v); }
       return v;
     };
-    // где есть оккупация — фронт по клеткам; между целыми странами — по настоящей границе
+    // фронт идёт по настоящей границе. Где страна частично занята — только по тем кускам границы, у которых стоят враги;
+    // а линию внутри занятой страны рисует слой оккупации (она двигается плавно)
     const dirty = new Uint8Array(IDS.length);
     for (const id in S.occ) if (S.occ[id].c.length) dirty[T[id].i] = 1;
-    const W1 = COLS + 1, segs = [[], []], exact = ['', ''];
-    const byCells = (ci, cj) => { const a = cellReg[ci], b = cellReg[cj]; return a === b || dirty[a] || dirty[b]; };
-    for (const ci of LAND) {
-      const h = wfHold[ci], c = ci % COLS, r = (ci - c) / COLS;
-      if (c + 1 < COLS && cellReg[ci + 1] >= 0) { const g = wfHold[ci + 1]; if (g !== h && byCells(ci, ci + 1)) { const v = kind(h, g); if (v) segs[v - 1].push(r * W1 + c + 1, (r + 1) * W1 + c + 1); } }
-      if (r + 1 < ROWS && cellReg[ci + COLS] >= 0) { const g = wfHold[ci + COLS]; if (g !== h && byCells(ci, ci + COLS)) { const v = kind(h, g); if (v) segs[v - 1].push((r + 1) * W1 + c, (r + 1) * W1 + c + 1); } }
-    }
-    for (const [a, b, ia, ib, d] of BORDERS) {
-      if (dirty[ia] || dirty[ib]) continue;
-      const ha = NIX.get(S.terr[a].owner), hb = NIX.get(S.terr[b].owner);
-      if (ha === hb) continue;
-      const v = kind(ha, hb);
-      if (v) exact[v - 1] += d;
-    }
-    // отрезки границы клеток → цепочки → сглаживаем ступеньки (упрощение + Чайкин)
-    const toPath = arr => {
-      const ns = arr.length / 2, adj = new Map(), used = new Uint8Array(ns);
-      for (let s = 0; s < ns; s++) for (const p of [arr[2 * s], arr[2 * s + 1]]) { let l = adj.get(p); if (!l) adj.set(p, l = []); l.push(s); }
-      let d = '';
-      const walk = (p, s) => {
-        const keys = [p];
-        while (s !== undefined && !used[s]) {
-          used[s] = 1;
-          const q = arr[2 * s] === p ? arr[2 * s + 1] : arr[2 * s];
-          keys.push(q); p = q;
-          const l = adj.get(q);
-          s = l.length === 2 ? (l[0] === s ? l[1] : l[0]) : undefined;   // на развилке — новая линия
-        }
-        if (keys.length < 2) return;
-        const closed = keys[0] === keys[keys.length - 1];
-        let pts = rdpLine(keys.map(q => [(q % W1) * CS, Math.floor(q / W1) * CS]), CS * 0.55);
-        for (let it = 0; it < 3; it++) {
-          const np = closed ? [] : [pts[0]];
-          for (let i = 0; i < pts.length - 1; i++) {
-            const a = pts[i], b = pts[i + 1];
-            np.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
-          }
-          np.push(closed ? np[0] : pts[pts.length - 1]);
-          pts = np;
-        }
-        d += 'M' + pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L');
-      };
-      for (const [p, l] of adj) if (l.length !== 2) for (const s of l) if (!used[s]) walk(p, s);
-      for (let s = 0; s < ns; s++) if (!used[s]) walk(arr[2 * s], s);
-      return d;
+    const exact = ['', ''];
+    const addRun = (pts, v, a, b, ca, cb) => {
+      exact[v - 1] += 'M' + pts.map(p => p[0] + ',' + p[1]).join('L');
+      WF_RUNS.push({ wf: true, pts, ra: a, rb: b, ca, cb, sign: runSign(pts, T[a].i), rk: 'w' + WF_RUNS.length });
     };
+    for (const [a, b, ia, ib, , lines, sc] of BORDERS) {
+      if (!dirty[ia] && !dirty[ib]) {
+        const ha = NIX.get(S.terr[a].owner), hb = NIX.get(S.terr[b].owner);
+        if (ha === hb) continue;
+        const v = kind(ha, hb);
+        if (v) lines.forEach((L, li) => addRun(L, v, a, b, sc[li][0], sc[li][1]));
+        continue;
+      }
+      lines.forEach((L, li) => {
+        const cs = sc[li];
+        let run = null, rv = 0, rh = 0;
+        const flush = () => { if (run && run.pts.length > 1) addRun(run.pts, rv, a, b, run.ca, run.cb); run = null; };
+        for (let k = 0; k + 1 < L.length; k++) {
+          const ca = cs[2 * k], cb = cs[2 * k + 1];
+          const ha = ca >= 0 ? wfHold[ca] : NIX.get(S.terr[a].owner), hb = cb >= 0 ? wfHold[cb] : NIX.get(S.terr[b].owner);
+          const v = ha !== hb ? kind(ha, hb) : 0, h = ha * 1024 + hb;
+          if (run && (v !== rv || h !== rh)) flush();
+          if (!v) continue;
+          if (!run) { run = { pts: [L[k]], ca, cb }; rv = v; rh = h; }
+          run.pts.push(L[k + 1]);
+        }
+        flush();
+      });
+    }
     [['ai', 0], ['me', 1]].forEach(([cls, i]) => {
-      const d = toPath(segs[i]) + exact[i];
-      if (d) for (const part of ['wf-halo', 'wf-glow', 'wf-core']) el('path', { d, class: part + ' ' + cls }, gWF);
+      if (exact[i]) for (const part of ['wf-halo', 'wf-glow', 'wf-core']) el('path', { d: exact[i], class: part + ' ' + cls }, gWF);
     });
+    renderUnits();
   }
 
   function renderMap() {
@@ -4602,75 +4700,91 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   // «Марширующие квадраты»: для каждой клетки 2×2 — кусок контура, направленный так, что занятое слева.
   const SQ = { 1: [['B', 'L']], 2: [['R', 'B']], 3: [['R', 'L']], 4: [['T', 'R']], 5: [['T', 'R'], ['B', 'L']], 6: [['T', 'B']], 7: [['T', 'L']],
     8: [['L', 'T']], 9: [['B', 'T']], 10: [['L', 'T'], ['R', 'B']], 11: [['R', 'T']], 12: [['L', 'R']], 13: [['B', 'R']], 14: [['L', 'B']] };
-  const W2 = 2 * COLS + 8;
-  const scratch = new Uint8Array(COLS * ROWS);
-  // cells — занятые клетки территории ri. Чужая земля и море считаются «занятыми» (их всё равно обрежет по берегу),
-  // поэтому контур проходит только по линии фронта, а у берега нет щели.
-  function contour(cells, ri) {
+  // ---- линия фронта: «мягкое поле» ----
+  // У каждой клетки значение 0..1 (1 — земля уже взята). Линия идёт там, где поле пересекает 0.5,
+  // а между клетками положение считается по интерполяции — поэтому фронт ползёт плавно, а не клетками.
+  // Чужая земля и море считаются «взятыми» (их всё равно обрежет по границе), поэтому контур идёт только по фронту.
+  const FV = new Float32Array(COLS * ROWS);
+  const KW = COLS + 8;
+  function softContour(ri, solid, soft, frontSet) {
     let r0 = ROWS, r1 = -1, c0 = COLS, c1 = -1;
-    for (const ci of cells) {
-      scratch[ci] = 1;
-      const c = ci % COLS, r = (ci - c) / COLS;
-      if (r < r0) r0 = r; if (r > r1) r1 = r; if (c < c0) c0 = c; if (c > c1) c1 = c;
-    }
+    const box = ci => { const c = ci % COLS, r = (ci - c) / COLS; if (r < r0) r0 = r; if (r > r1) r1 = r; if (c < c0) c0 = c; if (c > c1) c1 = c; };
+    for (const ci of solid) { FV[ci] = 1; box(ci); }
+    for (let i = 0; i < soft.length; i += 2) { FV[soft[i]] = soft[i + 1]; box(soft[i]); }
+    const res = { fill: '', line: '', runs: [] };
+    if (r1 < 0) return res;
     const wr0 = r0 - 1, wr1 = r1 + 1, wc0 = c0 - 1, wc1 = c1 + 1;
-    const real = (r, c) => r >= 0 && r < ROWS && c >= 0 && c < COLS;
-    const inside = (r, c) => {
-      if (r < wr0 || r > wr1 || c < wc0 || c > wc1 || !real(r, c)) return false;
-      const ci = r * COLS + c;
-      return scratch[ci] === 1 || cellReg[ci] !== ri;
+    const inBox = (r, c) => r >= wr0 && r <= wr1 && c >= wc0 && c <= wc1 && r >= 0 && r < ROWS && c >= 0 && c < COLS;
+    const val = (r, c) => { if (!inBox(r, c)) return 0; const ci = r * COLS + c; return cellReg[ci] !== ri ? 1 : FV[ci]; };
+    // снаружи от линии — ещё не взятая земля этой страны (или клетки из frontSet): значит, это фронт
+    const isOut = (r, c) => inBox(r, c) && (frontSet ? frontSet.has(r * COLS + c) : cellReg[r * COLS + c] === ri);
+    const P = new Map(), F = new Map(), next = new Map();
+    const pt = (key, ra, ca, rb, cb) => {
+      if (P.has(key)) return key;
+      const a = val(ra, ca), b = val(rb, cb);
+      const t = a === b ? 0.5 : clamp((0.5 - a) / (b - a), 0, 1);
+      P.set(key, [(ca + 0.5 + (cb - ca) * t) * CS, (ra + 0.5 + (rb - ra) * t) * CS]);
+      F.set(key, a < 0.5 ? isOut(ra, ca) : isOut(rb, cb));
+      return key;
     };
-    const K = (hr, hc) => (hr + 4) * W2 + (hc + 4);
-    const edgePt = (e, r, c) => (e === 'T' ? [2 * r, 2 * c + 1] : e === 'R' ? [2 * r + 1, 2 * c + 2] : e === 'B' ? [2 * r + 2, 2 * c + 1] : [2 * r + 1, 2 * c]);
-    const edgeCells = (e, r, c) => (e === 'T' ? [[r, c], [r, c + 1]] : e === 'R' ? [[r, c + 1], [r + 1, c + 1]] : e === 'B' ? [[r + 1, c], [r + 1, c + 1]] : [[r, c], [r + 1, c]]);
-    // точка на линии фронта: снаружи — ещё не взятая земля этой же страны
-    const isFront = (e, r, c) => {
-      for (const [rr, cc] of edgeCells(e, r, c)) if (!inside(rr, cc)) return real(rr, cc) && cellReg[rr * COLS + cc] === ri;
-      return false;
-    };
-    const next = new Map(), front = new Map();
+    const ek = (e, r, c) => (e === 'T' ? pt(((r + 4) * KW + c + 4) * 2, r, c, r, c + 1)
+      : e === 'B' ? pt(((r + 5) * KW + c + 4) * 2, r + 1, c, r + 1, c + 1)
+        : e === 'L' ? pt(((r + 4) * KW + c + 4) * 2 + 1, r, c, r + 1, c)
+          : pt(((r + 4) * KW + c + 5) * 2 + 1, r, c + 1, r + 1, c + 1));
     for (let r = wr0 - 1; r <= wr1; r++) {
       for (let c = wc0 - 1; c <= wc1; c++) {
-        const v = (inside(r, c) ? 8 : 0) | (inside(r, c + 1) ? 4 : 0) | (inside(r + 1, c + 1) ? 2 : 0) | (inside(r + 1, c) ? 1 : 0);
+        const v = (val(r, c) >= 0.5 ? 8 : 0) | (val(r, c + 1) >= 0.5 ? 4 : 0) | (val(r + 1, c + 1) >= 0.5 ? 2 : 0) | (val(r + 1, c) >= 0.5 ? 1 : 0);
         const segs = SQ[v];
         if (!segs) continue;
-        for (const [ea, eb] of segs) {
-          const pa = edgePt(ea, r, c), pb = edgePt(eb, r, c);
-          const ka = K(pa[0], pa[1]), kb = K(pb[0], pb[1]);
-          next.set(ka, kb);
-          if (!front.has(ka)) front.set(ka, isFront(ea, r, c));
-          if (!front.has(kb)) front.set(kb, isFront(eb, r, c));
-        }
+        for (const [ea, eb] of segs) next.set(ek(ea, r, c), ek(eb, r, c));
       }
     }
-    for (const ci of cells) scratch[ci] = 0;
-    const xy = k => { const hr = Math.floor(k / W2) - 4, hc = k % W2 - 4; return [(hc / 2 + 0.5) * CS, (hr / 2 + 0.5) * CS]; };
     const seen = new Set();
-    let fill = '', line = '';
     for (const start of next.keys()) {
       if (seen.has(start)) continue;
       let pts = [], fl = [], k = start;
-      while (k !== undefined && !seen.has(k)) { seen.add(k); pts.push(xy(k)); fl.push(front.get(k)); k = next.get(k); }
+      while (k !== undefined && !seen.has(k)) { seen.add(k); pts.push(P.get(k)); fl.push(F.get(k)); k = next.get(k); }
       if (pts.length < 3) continue;
-      // скругляем углы (Чайкин, 2 прохода)
-      for (let it = 0; it < 2; it++) {
+      for (let it = 0; it < 2; it++) {   // скругляем углы (Чайкин)
         const np = [], nf = [];
         for (let i = 0; i < pts.length; i++) {
-          const q = pts[(i + 1) % pts.length], p0 = pts[i];
-          const f = fl[i] && fl[(i + 1) % pts.length];
+          const q = pts[(i + 1) % pts.length], p0 = pts[i], f = fl[i] && fl[(i + 1) % pts.length];
           np.push([p0[0] * 0.75 + q[0] * 0.25, p0[1] * 0.75 + q[1] * 0.25], [p0[0] * 0.25 + q[0] * 0.75, p0[1] * 0.25 + q[1] * 0.75]);
           nf.push(f, f);
         }
         pts = np; fl = nf;
       }
-      fill += 'M' + pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L') + 'Z';
-      let run = false;
-      for (let i = 0; i <= pts.length; i++) {
-        const j = i % pts.length;
-        if (fl[j]) { line += (run ? 'L' : 'M') + pts[j][0].toFixed(1) + ',' + pts[j][1].toFixed(1); run = true; } else run = false;
+      res.fill += 'M' + pts.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join('L') + 'Z';
+      const n = pts.length, s0 = fl.indexOf(false);
+      if (s0 < 0) { res.runs.push({ pts: pts.concat([pts[0]]) }); continue; }
+      let run = null;
+      for (let i = 1; i <= n; i++) {
+        const j = (s0 + i) % n;
+        if (fl[j]) (run || (run = [])).push(pts[j]);
+        else { if (run && run.length > 1) res.runs.push({ pts: run }); run = null; }
       }
     }
-    return { fill, line };
+    // с какой стороны линии взятая земля: +1 — по нормали (-ty, tx), −1 — с другой
+    for (const R of res.runs) {
+      const q = R.pts, m = q.length >> 1, a = q[Math.max(0, m - 1)], b = q[Math.min(q.length - 1, Math.max(1, m))];
+      let nx = a[1] - b[1], ny = b[0] - a[0];
+      const l = Math.hypot(nx, ny) || 1;
+      nx /= l; ny /= l;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      let vote = 0;
+      for (const d of [0.8, 1.6, 2.4]) {
+        for (const sg of [1, -1]) {
+          const r = Math.floor((my + ny * d * CS * sg) / CS), c = Math.floor((mx + nx * d * CS * sg) / CS);
+          if (!inBox(r, c) || cellReg[r * COLS + c] !== ri) continue;
+          vote += (FV[r * COLS + c] >= 0.5 ? 1 : -1) * sg;
+        }
+      }
+      R.sign = vote >= 0 ? 1 : -1;
+      res.line += 'M' + q.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L');
+    }
+    for (const ci of solid) FV[ci] = 0;
+    for (let i = 0; i < soft.length; i += 2) FV[soft[i]] = 0;
+    return res;
   }
 
   // контур одних и тех же клеток не пересчитываем
@@ -4680,34 +4794,45 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     for (const ci of cells) sum = (sum + ci * 2654435761) % 4294967296;
     const key = ri + ':' + cells.length + ':' + sum;
     let v = CT.get(key);
-    if (!v) { v = contour(cells, ri); if (CT.size > 500) CT.clear(); CT.set(key, v); }
+    if (!v) { v = softContour(ri, cells, []); if (CT.size > 500) CT.clear(); CT.set(key, v); }
     return v;
   }
 
   // ---- плавность: то, что на экране, догоняет то, что уже случилось в игре ----
-  const VIS = new Map();      // id боя → показанный прогресс (сколько клеток уже закрашено)
-  let sweeps = [];            // территория сменила хозяина — старый цвет уходит волной
+  const VIS = new Map();      // id боя → показанный прогресс (сколько клеток уже взято, дробное число)
+  const VEL = new Map();      // id боя → скорость показа (клеток в мс)
+  let sweeps = [], sweepN = 0; // территория сменила хозяина — старый цвет уходит волной
   const dayMs = () => (speed ? 1000 / SPEEDS[speed] : 350);
-  const regionProg = b => clamp(1 - S.terr[b.dst].troops / Math.max(1, b.d0), 0, 1);
+  // бой за территорию: показываем меньшее из двух — сколько перебито защитников и докуда успели дойти войска
+  const regionProg = b => clamp(Math.min(1 - S.terr[b.dst].troops / Math.max(1, b.d0), b.rp === undefined ? 1 : b.rp), 0, 1);
   function visTarget(b) {
     if (b.kind === 'sector') return b.got;
     if (b.kind === 'lib') return (b.popped || []).length;
     return regionProg(b) * visOrder(b.src, b.dst).length;
   }
+  // показ догоняет игру примерно за полтора дня, а скорость меняется плавно —
+  // поэтому линия едет ровно, без рывка в начале каждого игрового дня
   function stepVisual(dt) {
-    const k = 1 - Math.exp(-dt / (dayMs() / 2.5));
+    const day = dayMs();
     let moving = false;
     const alive = new Set();
     for (const b of S.battles) {
       alive.add(b.id);
       const target = visTarget(b);
       const cur = VIS.has(b.id) ? VIS.get(b.id) : (b.kind === 'region' ? 0 : target);
-      let v = cur + (target - cur) * k;
-      if (Math.abs(target - v) < 0.5) v = target;
+      let vel = VEL.get(b.id) || 0, v;
+      const gap = target - cur;
+      if (Math.abs(gap) < 0.02 && Math.abs(vel) * day < 0.05) { v = target; vel = 0; }
+      else {
+        vel += (gap / (day * 1.5) - vel) * (1 - Math.exp(-dt / 350));
+        v = cur + vel * dt;
+        if ((gap > 0 && v > target) || (gap < 0 && v < target)) { v = target; vel = 0; }
+      }
       VIS.set(b.id, v);
-      if (Math.floor(v) !== Math.floor(cur)) moving = true;
+      VEL.set(b.id, vel);
+      if (v !== cur) moving = true;
     }
-    for (const id of VIS.keys()) if (!alive.has(id)) VIS.delete(id);
+    for (const id of VIS.keys()) if (!alive.has(id)) { VIS.delete(id); VEL.delete(id); }
     if (sweeps.length) {
       moving = true;
       const now = performance.now();
@@ -4715,72 +4840,133 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     }
     return moving;
   }
-  function addSweep(id, cells, color, dur) {
-    if (cells.length && mode === 'play') sweeps.push({ id, cells, color, t0: performance.now(), dur });
+  // dist — расстояния клеток (по ним волна идёт плавно); front: 'occ' — линия только там, где за волной занятая земля
+  function addSweep(id, cells, color, dur, dist, front) {
+    if (cells.length && mode === 'play') sweeps.push({ id, cells, color, t0: performance.now(), dur, dist, front, k: ++sweepN });
   }
   function lagSweep(b) {
     if (b.kind !== 'sector') return;
     const v = Math.floor(VIS.has(b.id) ? VIS.get(b.id) : b.got);
-    if (v < b.got) addSweep(b.dst, b.cells.slice(v, b.got), landColor(b.eo), 500);
+    if (v < b.got) addSweep(b.dst, b.cells.slice(v, b.got), landColor(b.eo), clamp(dayMs() * 1.5, 900, 2600),
+      b.cd && b.cd.length === b.cells.length ? b.cd.slice(v, b.got) : null, 'occ');
+  }
+  // запасные «расстояния» по номеру в очереди (если настоящих нет): примерно одно кольцо клеток на шаг
+  const RD = new Map();
+  function rankD(n) {
+    let d = RD.get(n);
+    if (!d) { const w = Math.max(3, Math.sqrt(n) * 1.6); d = Array.from({ length: n }, (_, i) => i * CS / w); if (RD.size > 300) RD.clear(); RD.set(n, d); }
+    return d;
+  }
+  // где проходит линия, когда показано v клеток очереди (v дробное): между соседними клетками — посередине
+  function frontDist(d, v) {
+    const n = d.length;
+    if (!n) return 0;
+    const bnd = i => (i <= 0 ? d[0] - CS * 0.5 : i >= n ? d[n - 1] + CS * 0.5 : (d[i - 1] + d[i]) / 2);
+    const i = Math.floor(v);
+    return bnd(i) + (bnd(i + 1) - bnd(i)) * (v - i);
+  }
+  // клетки очереди: глубоко за линией — целые (1), около линии — дробные, впереди — не нужны.
+  // grow — взятое растёт (клетки до линии внутри); иначе — тает (внутри клетки за линией)
+  function softPush(cells, d, D, grow, solid, soft) {
+    for (let i = 0; i < cells.length; i++) {
+      const x = grow ? 0.5 + (D - d[i]) / CS : 0.5 + (d[i] - D) / CS;
+      if (x >= 1) solid.push(cells[i]);
+      else if (x > 0) soft.push(cells[i], x);
+    }
   }
 
   const occFill = nid => (nid === S.player ? 'url(#occHatch)' : landColor(nid));
-  function occLayer(parent, id, cells, color, glow, cls) {
+  function occLayer(parent, id, cells, color, cls) {
     if (!cells.length) return;
     const ct = contourCached(cells, T[id].i);
     if (!ct.fill) return;
     const g = el('g', { 'clip-path': `url(#cp-${id})` }, parent);
     const p = el('path', { d: ct.fill, class: cls || 'occ', 'fill-rule': 'evenodd' }, g);
     if (color) p.style.fill = color;
-    if (glow && ct.line) {
-      el('path', { d: ct.line, class: 'frontglow' }, g);
-      el('path', { d: ct.line, class: 'frontline' }, g);
+  }
+  // слои оккупации и боёв: элементы переиспользуются каждый кадр — меняется только форма
+  const OL = new Map();
+  let OCC_RUNS = [];   // линии фронта последней отрисовки (мировые координаты) — вдоль них стоят флажки
+  let gOccA = null, gOccB = null, gOFA = null, gOFB = null;
+  const WF_PARTS = ['wf-halo', 'wf-glow', 'wf-core'];
+  function drawOcc(key, top, id, ct, color, cls, meta, used) {
+    used.add(key);
+    let L = OL.get(key);
+    if (!L) {
+      L = { g: el('g', { 'clip-path': `url(#cp-${id})` }, top ? gOccB : gOccA), lg: el('g', { 'clip-path': `url(#cp-${id})` }, top ? gOFB : gOFA) };
+      L.p = el('path', { class: 'occ', 'fill-rule': 'evenodd' }, L.g);
+      L.ln = WF_PARTS.map(c => el('path', { class: c }, L.lg));
+      OL.set(key, L);
     }
+    if (L.ct !== ct) { L.ct = ct; L.p.setAttribute('d', ct.fill); }
+    if (L.color !== color) { L.color = color; L.p.style.fill = color; }
+    const line = cls ? ct.line : '';
+    if (L.line !== line || L.cls !== cls) {
+      L.line = line; L.cls = cls;
+      L.ln.forEach((p, i) => { p.setAttribute('d', line); p.setAttribute('class', WF_PARTS[i] + ' ' + (cls || '')); });
+    }
+    if (meta) ct.runs.forEach((r, i) => OCC_RUNS.push(Object.assign({ pts: r.pts, sign: r.sign, rk: key + ':' + i }, meta)));
   }
   function renderOcc() {
-    gOcc.textContent = '';
-    if (!S || mode !== 'play') return;
-    const hidden = {}, extra = {}, glowAt = new Set();
-    for (const b of S.battles) {
-      if (b.kind === 'sector') {
-        glowAt.add(b.dst);
-        const v = Math.floor(VIS.has(b.id) ? VIS.get(b.id) : b.got);
-        if (v < b.got) { const h = hidden[b.dst] || (hidden[b.dst] = new Set()); for (let i = v; i < b.got; i++) h.add(b.cells[i]); }
-      } else if (b.kind === 'lib') {
-        glowAt.add(b.dst);
-        const pop = b.popped || [];
-        const v = Math.floor(VIS.has(b.id) ? VIS.get(b.id) : pop.length);
-        if (v < pop.length) (extra[b.dst] || (extra[b.dst] = [])).push(...pop.slice(v));
+    if (!gOccA) { gOccA = el('g', {}, gOcc); gOccB = el('g', {}, gOcc); gOFA = el('g', {}, gOF); gOFB = el('g', {}, gOF); }
+    const used = new Set();
+    OCC_RUNS = [];
+    if (S && mode === 'play') {
+      const me = new Set(S.player ? [S.player, ...alliesOf()] : []);
+      const wcls = (a, b) => (a && b && a !== b && atWar(a, b) ? (me.has(a) || me.has(b) ? 'me' : 'ai') : null);
+      // занятое игроком: где идёт бой — линия ползёт плавно, где тихо — стоит на месте
+      for (const id in S.occ) {
+        const o = S.occ[id], ri = T[id].i;
+        const bs = S.battles.filter(b => b.dst === id && ((b.kind === 'sector' && b.a === o.o) || (b.kind === 'lib' && (b.popped || []).length)));
+        let ct;
+        if (!bs.length) ct = contourCached(o.c, ri);
+        else {
+          const skip = new Set(), solid = [], soft = [];
+          for (const b of bs) {
+            if (b.kind === 'sector') {
+              const d = b.cd && b.cd.length === b.cells.length ? b.cd : rankD(b.cells.length);
+              for (const ci of b.cells) skip.add(ci);
+              softPush(b.cells, d, frontDist(d, VIS.has(b.id) ? VIS.get(b.id) : b.got), true, solid, soft);
+            } else {   // контратака: отбитые клетки уходят по очереди
+              const pop = b.popped, d = rankD(pop.length);
+              softPush(pop, d, frontDist(d, VIS.has(b.id) ? VIS.get(b.id) : pop.length), false, solid, soft);
+            }
+          }
+          for (const ci of o.c) if (!skip.has(ci)) solid.push(ci);
+          ct = softContour(ri, solid, soft);
+        }
+        drawOcc('o:' + id, false, id, ct, occFill(o.o), wcls(o.o, owner(id)), { occ: id }, used);
+      }
+      // бои компьютера (и против нас) за всю территорию — фронт ползёт от атакующего
+      for (const b of S.battles) {
+        if (b.kind !== 'region') continue;
+        const order = visOrder(b.src, b.dst), d = ODIST.get(order) || rankD(order.length);
+        const v = VIS.has(b.id) ? VIS.get(b.id) : regionProg(b) * order.length;
+        if (v < 0.02) continue;
+        const solid = [], soft = [];
+        softPush(order, d, frontDist(d, v), true, solid, soft);
+        drawOcc('r:' + b.id, false, b.dst, softContour(T[b.dst].i, solid, soft), landColor(b.a), wcls(b.a, owner(b.dst)) || 'ai', { b }, used);
+      }
+      // территория сменила хозяина — старый цвет уходит волной от линии фронта
+      const now = performance.now();
+      for (const sw of sweeps) {
+        const f = clamp((now - sw.t0) / sw.dur, 0, 1), e = f * f * (3 - 2 * f);
+        const d = sw.dist && sw.dist.length === sw.cells.length ? sw.dist : rankD(sw.cells.length);
+        const solid = [], soft = [];
+        softPush(sw.cells, d, frontDist(d, sw.cells.length * e), false, solid, soft);
+        if (!solid.length && !soft.length) continue;
+        drawOcc('s:' + sw.k, true, sw.id, softContour(T[sw.id].i, solid, soft, sw.front === 'occ' ? occSet(sw.id) : null),
+          sw.color, me.has(owner(sw.id)) ? 'me' : 'ai', null, used);
       }
     }
-    // занятое игроком: клетки, которые ещё «не доехали», пока не показываем
-    for (const id in S.occ) {
-      let cells = S.occ[id].c;
-      if (hidden[id]) cells = cells.filter(ci => !hidden[id].has(ci));
-      if (extra[id]) cells = cells.concat(extra[id]);
-      occLayer(gOcc, id, cells, occFill(S.occ[id].o), glowAt.has(id));
-    }
-    // бои компьютера и против нас — фронт ползёт от атакующего
-    for (const b of S.battles) {
-      if (b.kind !== 'region') continue;
-      const order = visOrder(b.src, b.dst);
-      const v = Math.floor(VIS.has(b.id) ? VIS.get(b.id) : regionProg(b) * order.length);
-      if (v >= 1) occLayer(gOcc, b.dst, order.slice(0, v), landColor(b.a), true);
-    }
-    // территория сменила хозяина — старый цвет уходит волной от линии фронта
-    const now = performance.now();
-    for (const sw of sweeps) {
-      const f = clamp((now - sw.t0) / sw.dur, 0, 1);
-      const e = f * f * (3 - 2 * f);
-      const rest = sw.cells.slice(Math.floor(sw.cells.length * e));
-      if (rest.length) occLayer(gOcc, sw.id, rest, sw.color, true);
-    }
+    for (const [k, L] of OL) if (!used.has(k)) { L.g.remove(); L.lg.remove(); OL.delete(k); }
+    renderUnits();
   }
   // закрашенное для штурма — бирюзовым
   function renderSel() {
     gSel.textContent = '';
     if (!S || mode !== 'play') return;
-    for (const id in ui.cells) if (ui.cells[id].size) occLayer(gSel, id, [...ui.cells[id]], null, false, 'selc');
+    for (const id in ui.cells) if (ui.cells[id].size) occLayer(gSel, id, [...ui.cells[id]], null, 'selc');
   }
 
   // стрелки штурмов и переброски — в экранных координатах, чтобы не раздувались при зуме
@@ -4845,6 +5031,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
         if (mineD) bars.push([sp(b.dst), D.troops, b.att, false]);
       }
     }
+    // вблизи у фронта стоят значки с числами и полосками силы — полоска боя там только мешает
+    if (view.k / fitK >= 1.6) bars.length = 0;
     for (const [[x, y], us, them] of bars) {
       const share = us / Math.max(1, us + them);
       const g = el('g', { transform: `translate(${(x - 26).toFixed(1)},${(y - 30).toFixed(1)})`, class: 'bbar' }, gBars);
@@ -4858,88 +5046,202 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     renderUnits();
   }
 
-  // значки бригад, как в штабных картах: прямоугольник цвета страны, символ рода войск, число
-  // войска на карте — маленькие флажки стран: на фронтах, в боях, в занятых секторах
-  // значок войск как на штабной карте: флаг, знак пехоты (НАТО), число и полоска силы (сколько осталось от начала боя)
-  function flagMark(x, y, nid, num, small, extra, str) {
-    const me = nid === S.player, foe = !me && !!S.player && atWar(S.player, nid);
-    const g = el('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)})`, class: 'fm' + (small ? ' s' : '') + (me ? ' me' : foe ? ' foe' : '') }, gUnits);
+  // ---------- войска на карте: флажки вдоль линии фронта ----------
+  // По обе стороны линии — флажки своих стран, они едут вместе с фронтом. Посередине участка — значок
+  // как на штабной карте: флаг, знак пехоты, число и полоска силы. Числа меняются плавно,
+  // а потери и подкрепления всплывают над значком: «−N» и «+N».
+  const MK = new Map();     // место на линии → значок (переиспользуем: флажки едут, а не мигают)
+  const NUMS = new Map();   // отряд → { shown, target, seen, text }
+  let floats = 0;
+  const markW = num => 38 + fmt(num).length * 6.4;
+  function buildMark(nid, big, num) {
+    const P = S.player, me = nid === P, foe = !me && !!P && atWar(P, nid);
+    const g = el('g', { class: 'fm' + (big ? '' : ' s') + (me ? ' me' : foe ? ' foe' : '') }, gUnits);
     const src = flagSrc(nid);
     const flag = (fx, fy, w, h) => {
       if (src) el('image', { href: src, x: fx, y: fy, width: w, height: h, preserveAspectRatio: 'none' }, g);
       else { const r = el('rect', { x: fx, y: fy, width: w, height: h }, g); r.style.fill = colorOf(nid); }
     };
-    if (small || !num) {   // без числа — просто флажок
-      const w = small ? 14 : 18, h = small ? 10 : 13;
-      el('rect', { x: -w / 2 - 1.5, y: -h / 2 - 1.5, width: w + 3, height: h + 3, rx: 2.5, class: 'fm-bg' }, g);
-      flag(-w / 2, -h / 2, w, h);
-      if (extra) { const t = el('text', { x: w / 2 + 4, y: 4, class: 'u-ext' }, g); t.textContent = extra; }
-      return;
+    const m = { g };
+    if (!big) {
+      el('rect', { x: -8.5, y: -6.5, width: 17, height: 13, rx: 2.5, class: 'fm-bg' }, g);
+      flag(-7, -5, 14, 10);
+      return m;
     }
-    const W = 38 + num.length * 6.4, x0 = -W / 2;
+    const W = markW(num), x0 = -W / 2;
     el('rect', { x: x0, y: -8.5, width: W, height: 17, rx: 3, class: 'fm-bg' }, g);
     flag(x0 + 2.5, -5.5, 14, 10.5);
     el('path', { d: `M${x0 + 19.5},-4.5h11v9h-11zM${x0 + 19.5},-4.5l11,9M${x0 + 30.5},-4.5l-11,9`, class: 'fm-nato' }, g);
-    const t = el('text', { x: x0 + 34, y: 4, class: 'u-num' }, g);
-    t.textContent = num;
-    const bw = W - 5, f = clamp(str == null ? 1 : str, 0.06, 1);
-    el('rect', { x: x0 + 2.5, y: 10.5, width: bw, height: 3, class: 'fm-hp0' }, g);
-    el('line', { x1: x0 + 2.5, y1: 12, x2: x0 + 2.5 + bw * f, y2: 12, class: 'fm-hp' + (f < 0.35 ? ' low' : f < 0.65 ? ' mid' : '') }, g);
-    if (extra) { const e = el('text', { x: W / 2 + 4, y: 4, class: 'u-ext' }, g); e.textContent = extra; }
+    m.num = el('text', { x: x0 + 34, y: 4, class: 'u-num' }, g);
+    m.bx = x0 + 2.5; m.bw = W - 5;
+    el('rect', { x: m.bx, y: 10.5, width: m.bw, height: 3, class: 'fm-hp0' }, g);
+    m.hp = el('line', { x1: m.bx, y1: 12, x2: m.bx + m.bw, y2: 12, class: 'fm-hp' }, g);
+    m.ext = el('text', { x: W / 2 + 4, y: 4, class: 'u-ext' }, g);
+    return m;
+  }
+  function floatNum(x, y, d) {
+    if (floats > 18 || !onScreen(x, y)) return;
+    floats++;
+    const g = el('g', { transform: `translate(${x.toFixed(1)},${y.toFixed(1)})` }, gFx);
+    const t = el('text', { class: 'dnum ' + (d < 0 ? 'dn' : 'up'), 'text-anchor': 'middle' }, g);
+    t.textContent = (d < 0 ? '−' : '+') + fmt(Math.abs(d));
+    setTimeout(() => { g.remove(); floats--; }, 1500);
+  }
+  function putMark(key, x, y, s, big, used) {
+    used.add(key);
+    const sig = s.nid + (big ? '|B' + fmt(s.num).length : '|s');
+    let m = MK.get(key);
+    if (!m || m.sig !== sig) { if (m) m.g.remove(); m = buildMark(s.nid, big, s.num); m.sig = sig; MK.set(key, m); }
+    m.g.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)})`);
+    if (!big) return;
+    const now = performance.now();
+    let n = NUMS.get(s.key);
+    if (!n || now - n.seen > 1500) { n = { shown: s.num, target: s.num }; NUMS.set(s.key, n); }
+    else if (s.num !== n.target) {
+      const d = s.num - n.target;
+      if (Math.abs(d) >= 1) floatNum(x, y - 14, d);
+      n.target = s.num;
+    }
+    n.seen = now; n.text = m.num;
+    const txt = fmt(n.shown);
+    if (m.num.textContent !== txt) m.num.textContent = txt;
+    const f = clamp(s.str == null ? 1 : s.str, 0.06, 1);
+    if (m.f !== f) { m.f = f; m.hp.setAttribute('x2', (m.bx + m.bw * f).toFixed(1)); m.hp.setAttribute('class', 'fm-hp' + (f < 0.35 ? ' low' : f < 0.65 ? ' mid' : '')); }
+    if (m.extT !== s.ext) { m.extT = s.ext; m.ext.textContent = s.ext; }
+  }
+  // числа на значках догоняют настоящие плавно (каждый кадр)
+  function tickNums(dt) {
+    const k = 1 - Math.exp(-dt / 450), now = performance.now();
+    for (const [key, n] of NUMS) {
+      if (now - n.seen > 60000) { NUMS.delete(key); continue; }
+      if (n.shown === n.target) continue;
+      n.shown += (n.target - n.shown) * k;
+      if (Math.abs(n.target - n.shown) < 0.5) n.shown = n.target;
+      if (n.text && n.text.isConnected) n.text.textContent = fmt(n.shown);
+    }
+  }
+  const side = (nid, key, num, str, ext) => ({ nid, key, num: Math.max(0, Math.round(num || 0)), str, ext: ext || '' });
+  const digX = d => (d >= DIG_MAX / 2 ? '⛏' : '');
+  const atkStr = b => b.att / Math.max(1, b.att + (b.aL || 0));
+  const bExt = b => (b.tk ? `▰${b.tk}` : '') + (b.air ? ` ✈${b.air}` : '') + (b.art ? ` 🎯${b.art}` : '') + (S.nations[b.a].dry && (b.tk || b.air) ? ' 🛢✖' : '');
+  // кто стоит у границы: гарнизон в занятой части или армия хозяина территории
+  function terrSide(id, ci) {
+    const o = S.occ[id];
+    if (o && ci >= 0 && occSet(id).has(ci)) return side(o.o, 'G:' + id, o.t, null, digX(o.dig));
+    return side(owner(id), 'T:' + id, S.terr[id].troops, null, digX(S.terr[id].dig));
+  }
+  // две стороны участка фронта: [та, что по нормали × sign, другая]
+  function sidesOf(run) {
+    if (run.wf) return [terrSide(run.ra, run.ca), terrSide(run.rb, run.cb)];
+    if (run.b) {
+      const b = run.b;
+      return [side(b.a, 'BA:' + b.id, b.att, atkStr(b), bExt(b)), side(owner(b.dst), 'T:' + b.dst, S.terr[b.dst].troops, S.terr[b.dst].troops / Math.max(1, b.d0))];
+    }
+    const id = run.occ, o = S.occ[id];
+    if (!o) return null;
+    const sec = S.battles.find(b => b.kind === 'sector' && b.dst === id && b.a === o.o);
+    const lib = !sec && S.battles.find(b => b.kind === 'lib' && b.dst === id);
+    const inS = sec ? side(o.o, 'BA:' + sec.id, sec.att, atkStr(sec), bExt(sec)) : side(o.o, 'G:' + id, o.t, null, digX(o.dig));
+    const outS = sec ? side(sec.eo, 'BD:' + sec.id, sec.de, sec.de / Math.max(1, sec.de0))
+      : lib ? side(lib.a, 'BA:' + lib.id, lib.att, atkStr(lib)) : side(owner(id), 'T:' + id, S.terr[id].troops, null, digX(S.terr[id].dig));
+    return [inS, outS];
+  }
+  // точка на ломаной на расстоянии s от начала и нормаль (направление сглажено по соседним точкам)
+  function along(sp, cum, s) {
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < s) i++;
+    const a = sp[i - 1], b = sp[i], seg = cum[i] - cum[i - 1] || 1, t = clamp((s - cum[i - 1]) / seg, 0, 1);
+    const p0 = sp[Math.max(0, i - 2)], p1 = sp[Math.min(sp.length - 1, i + 1)];
+    const tx = p1[0] - p0[0], ty = p1[1] - p0[1], l = Math.hypot(tx, ty) || 1;
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, -ty / l, tx / l];
+  }
+  function bboxOf(pts) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+    return [x0, y0, x1, y1];
   }
   function renderUnits() {
-    gUnits.textContent = '';
-    const taps = [];
+    const used = new Set(), taps = [];
     const z = S ? view.k / fitK : 0;
-    if (!S || mode !== 'play' || z < 1.15) { renderTaps(taps); return; }
-    const P = S.player, k = view.k, nums = z >= 1.6;
+    if (S && mode === 'play' && z >= 1.15) placeMarks(used, taps, z >= 1.6);
+    for (const [k, m] of MK) if (!used.has(k)) { m.g.remove(); MK.delete(k); }
+    renderTaps(taps);
+  }
+  function placeMarks(used, taps, nums) {
+    const P = S.player, k = view.k, R = svg.getBoundingClientRect(), W = R.width, H = R.height;
+    const me = new Set(P ? [P, ...alliesOf()] : []);
+    const claimed = new Set(), at = new Map();
+    const GAP = 125;   // флажки примерно через столько пикселей
     let count = 0;
-    const put = (pt, nid, num, small, extra, str) => {
-      if (!pt || count > 160) return null;
-      const x = pt[0] * k + view.x, y = pt[1] * k + view.y;
-      if (!onScreen(x, y)) return null;
-      count++;
-      flagMark(x, y, nid, nums && num > 0 ? fmt(num) : '', small, nums ? extra : '', str);
-      return [x, y];
-    };
-    const at = (arr, i) => (arr.length ? cxy(arr[clamp(Math.round(i), 0, arr.length - 1)]) : null);
-    const more = n => (n > 60 ? 2 : n > 15 ? 1 : 0);
-    const busy = new Set();
-    for (const b of S.battles) {
-      let order, v, def, D, dstr = 1;
-      if (b.kind === 'sector') { order = b.cells; v = VIS.has(b.id) ? VIS.get(b.id) : b.got; def = b.de; D = b.eo; dstr = b.de / b.de0; }
-      else if (b.kind === 'region') { order = visOrder(b.src, b.dst); v = VIS.has(b.id) ? VIS.get(b.id) : regionProg(b) * order.length; def = S.terr[b.dst].troops; D = owner(b.dst); dstr = def / Math.max(1, b.d0); }
-      else { const o = S.occ[b.dst]; if (!o || !o.c.length) continue; order = o.c.slice().reverse(); v = 2; def = o.t; D = o.o; }
-      const astr = b.att / Math.max(1, b.att + (b.aL || 0));
-      if (!order || !order.length) continue;
-      busy.add(b.dst);
-      if (b.src && b.src !== '@') busy.add(b.src);
-      const ext = (b.tk ? `▰${b.tk}` : '') + (b.air ? ` ✈${b.air}` : '') + (b.art ? ` 🎯${b.art}` : '') + (S.nations[b.a].dry && (b.tk || b.air) ? ' 🛢✖' : '');
-      const pa = put(at(order, v - 4), b.a, b.att, false, ext, astr);
-      const pd = put(at(order, v + 5), D, def, false, '', dstr);
-      for (let i = 1; i <= more(b.att); i++) put(at(order, v - 4 - 7 * i), b.a, 0, true);
-      for (let i = 1; i <= more(def); i++) put(at(order, v + 5 + 7 * i), D, 0, true);
-      // кнопка «удар» над своим боем
-      const mineAtk = b.a === P, mineDef = D === P;
-      const anchor = mineAtk ? pa : pd || pa;
-      if ((b.taps || 0) < TAP_MAX && anchor && (mineAtk || mineDef)) taps.push({ id: b.id, x: anchor[0], y: anchor[1] - 36, n: b.taps || 0, def: !mineAtk });
-    }
-    // фронт без боя: наши и вражеские флажки по обе стороны границы
-    for (const id of IDS) {
-      if (owner(id) !== P || busy.has(id)) continue;
-      let shown = 0;
-      for (const e of T[id].adj) {
-        if (shown >= 2 || T[id].seaAdj.has(e) || busy.has(e)) continue;
-        const o = owner(e);
-        if (o === P || !atWar(P, o)) continue;
-        put(arrowFrom(id, e), P, S.terr[id].troops, false, S.terr[id].dig >= DIG_MAX / 2 ? '⛏' : '');
-        put(arrowFrom(e, id), o, S.terr[e].troops, false, '');
-        shown++;
+    for (const run of OCC_RUNS.concat(WF_RUNS)) {
+      if (count > 260) break;
+      const bb = run.bb || (run.bb = bboxOf(run.pts));
+      if (bb[2] * k + view.x < -40 || bb[0] * k + view.x > W + 40 || bb[3] * k + view.y < -40 || bb[1] * k + view.y > H + 40) continue;
+      const sd = sidesOf(run);
+      if (!sd) continue;
+      const sp = run.pts.map(q => [q[0] * k + view.x, q[1] * k + view.y]);
+      const cum = [0];
+      for (let i = 1; i < sp.length; i++) cum.push(cum[i - 1] + Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]));
+      const L = cum[cum.length - 1];
+      if (L < 14) continue;
+      const m = Math.max(1, Math.round(L / GAP)), pos = [];
+      for (let j = 0; j < m; j++) {
+        const q = along(sp, cum, (j + 0.5) * L / m);
+        if (q[0] > -30 && q[1] > -30 && q[0] < W + 30 && q[1] < H + 30) pos.push([j, q]);
+      }
+      if (!pos.length) continue;
+      const mid = pos[(pos.length - 1) >> 1][0];   // значок с числом — ближе к середине видимой части
+      const withNum = nums && (!run.wf || me.has(sd[0].nid) || me.has(sd[1].nid));
+      for (const [j, [x, y, nx, ny]] of pos) {
+        for (let si = 0; si < 2; si++) {
+          const sv = sd[si], sg = (si === 0 ? 1 : -1) * (run.sign || 1);
+          const big = withNum && j === mid && sv.num > 0 && !claimed.has(sv.key);
+          if (big) claimed.add(sv.key);
+          const w = big ? markW(sv.num) : 17, h = big ? 19 : 13;
+          const off = Math.abs(nx) * w / 2 + Math.abs(ny) * h / 2 + (big ? 6 : 4);
+          const px = x + nx * sg * off, py = y + ny * sg * off;
+          putMark(run.rk + ':' + j + ':' + si, px, py, sv, big, used);
+          if (big || !at.has(sv.key)) at.set(sv.key, [px, py]);
+          count++;
+        }
       }
     }
-    // гарнизоны в занятых секторах
-    for (const id in S.occ) if (S.occ[id].o === P && !busy.has(id)) put(occCenter(id), P, S.occ[id].t, false, S.occ[id].dig >= DIG_MAX / 2 ? '⛏' : '');
-    renderTaps(taps);
+    // бой только начался и линии ещё нет — значки у точки удара
+    const atC = (arr, i) => (arr.length ? cxy(arr[clamp(Math.round(i), 0, arr.length - 1)]) : null);
+    const put1 = (key, pt, sv) => {
+      if (!pt) return;
+      const x = pt[0] * k + view.x, y = pt[1] * k + view.y;
+      if (!onScreen(x, y)) return;
+      const big = nums && sv.num > 0 && !claimed.has(sv.key);
+      if (big) claimed.add(sv.key);
+      putMark(key, x, y, sv, big, used);
+      if (big || !at.has(sv.key)) at.set(sv.key, [x, y]);
+    };
+    for (const b of S.battles) {
+      if (b.kind === 'lib' || at.has('BA:' + b.id)) continue;
+      let order, v, ds;
+      if (b.kind === 'sector') { order = b.cells; v = VIS.has(b.id) ? VIS.get(b.id) : b.got; ds = side(b.eo, 'BD:' + b.id, b.de, b.de / Math.max(1, b.de0)); }
+      else { order = visOrder(b.src, b.dst); v = VIS.has(b.id) ? VIS.get(b.id) : regionProg(b) * order.length; ds = side(owner(b.dst), 'T:' + b.dst, S.terr[b.dst].troops, S.terr[b.dst].troops / Math.max(1, b.d0)); }
+      if (!order.length) continue;
+      const from = b.src && b.src !== '@' && v < 4 ? arrowFrom(b.src, b.dst, b.kind === 'sector' ? b.tx : undefined, b.kind === 'sector' ? b.ty : undefined) : atC(order, v - 4);
+      put1('fb:' + b.id + ':a', from, side(b.a, 'BA:' + b.id, b.att, atkStr(b), bExt(b)));
+      if (!at.has(ds.key)) put1('fb:' + b.id + ':d', atC(order, v + 5), ds);
+    }
+    // гарнизон в занятой земле, где нет ни боя, ни фронта (например, после мира)
+    for (const id in S.occ) {
+      const o = S.occ[id];
+      if (o.o !== P || at.has('G:' + id) || S.battles.some(b => b.dst === id)) continue;
+      put1('fg:' + id, occCenter(id), side(P, 'G:' + id, o.t, null, digX(o.dig)));
+    }
+    // кнопка «удар» — над своим значком в бою
+    for (const b of S.battles) {
+      if ((b.taps || 0) >= TAP_MAX) continue;
+      const D = b.kind === 'sector' ? b.eo : b.kind === 'lib' ? (S.occ[b.dst] && S.occ[b.dst].o) : owner(b.dst);
+      const mineAtk = b.a === P, mineDef = D === P;
+      if (!mineAtk && !mineDef) continue;
+      const p = at.get(mineAtk ? 'BA:' + b.id : b.kind === 'lib' ? 'G:' + b.dst : b.kind === 'sector' ? 'BD:' + b.id : 'T:' + b.dst);
+      if (p) taps.push({ id: b.id, x: p[0], y: p[1] - 36, n: b.taps || 0, def: !mineAtk });
+    }
   }
   // «удар»: жми над своим боем — атака (или оборона) крепче, до 6 раз за бой
   const TAP_MAX = 6, tapEls = new Map();
@@ -7128,6 +7430,8 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
   $('#lbRules').onclick = () => showModal(RULES.replace('В бой!', 'Понятно'), { '#mOk': closeModal });
   $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9</h2><ul class="news-list">
       <li><b>⌨ WASD и стрелки</b> двигают карту, с Shift — быстрее. Поэтому сменились клавиши: армия — <b>Q</b>, закрасить — <b>F</b>, рейтинг — <b>P</b>.</li>
+      <li><b>🔥 Живой фронт:</b> линия фронта ползёт плавно и медленно, изгибается, а не прыгает клетками. Вдоль неё стоят флажки обеих сторон — они едут вместе с фронтом. Большой кусок страны теперь берётся дольше.</li>
+      <li><b>🪖 Числа войск у фронта</b> меняются плавно: потери всплывают красным «−N», подкрепления — зелёным «+N».</li>
       <li><b>🌙 Ночная карта:</b> мир как из космоса ночью — тёмные страны и тысячи огней городов. Чем больше людей и чем богаче страна, тем ярче. Приблизь — появятся огни посёлков и названия городов.</li>
       <li><b>🔥 Линии фронта светятся:</b> все войны видно сразу — ваши фронты ярко-оранжевые, чужие тусклее. Враги на карте бордовые.</li>
       <li><b>🏞 Реки и озёра</b> на карте.</li>
@@ -7330,7 +7634,7 @@ window.WD_NIGHT = {"places":[[1730.4,284.4,35676,"Токио"],[621.4,251.7,1904
     showEconomy, showTech, startTech, buildFactory, monthEvents, EVENTS, TECHS, tInc, facCost, techCost, atkMul, SFX, offerQueue, showOffers,
     showMarket, showCourse, prodOf, resNet, costOf, unitNeed, COURSES, tradeRes, buyFrom, buildMills,
     showNations, showRank, rankData, setMapMode, renderNav, goFront, labels, LBL,
-    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
+    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
 
   buildMap();
   toLobby();
