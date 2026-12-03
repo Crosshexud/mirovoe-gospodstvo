@@ -493,6 +493,23 @@ button { font-family: inherit; }
 .fac-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fac-row .hint { font-size: 12px; white-space: nowrap; }
 .fac-lv { letter-spacing: 1px; color: #e9b44c; font-size: 12px; white-space: nowrap; }
+/* военная промышленность */
+.milq { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 8px; }
+.milq .btn.small { flex: 1 1 auto; }
+.milbar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-bottom: 6px; }
+.milbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #b5562e, #f0a34a); transition: width .4s; }
+.mil-head, .mil-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) 150px 150px; align-items: center; gap: 8px; }
+.mil-head { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .8px; padding: 0 4px; margin-top: 6px; }
+.mil-head span:first-child { grid-column: span 2; }
+.mil-row { padding: 6px 4px; border-top: 1px solid rgba(255, 255, 255, 0.05); font-size: 13px; }
+.mil-row:hover { background: rgba(255, 255, 255, 0.025); }
+.mil-row .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mil-c { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.mil-c .hint { font-size: 12px; white-space: nowrap; }
+.mil-sum { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.025); font-size: 13px; }
+.mil-sum span { color: var(--muted); } .mil-sum b { color: var(--text); }
+.mil-sum .btn { white-space: nowrap; flex: none; }
+@media (max-width: 640px) { .mil-head, .mil-row { grid-template-columns: 18px minmax(0, 1fr) 112px 112px; } }
 .tech-cur { border: 1px solid #3c6a7a; border-radius: 11px; padding: 10px 12px; background: linear-gradient(180deg, rgba(60, 130, 160, 0.16), rgba(60, 130, 160, 0.06)); margin-bottom: 4px; }
 .tech-cur .bar i { background: linear-gradient(90deg, #3c8fb0, #8fd9f2); }
 .tech-cur-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; flex-wrap: wrap; }
@@ -1170,7 +1187,7 @@ table.mk td.pr { display: table-cell; }
         <button class="lb-btn" id="lbNews"><i>✨</i>Что нового</button>
       </div>
     </div>
-    <div class="lb-foot"><span>Версия 0.9.5 · автофронт и котлы, тысячи городов, реализм</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
+    <div class="lb-foot"><span>Версия 0.9.6 · военная промышленность, автофронт и котлы, тысячи городов</span><span>WASD — двигать карту · Пробел — пауза · M карта · R ресурсы · C курс — все клавиши в «Как играть»</span></div>
   </div>
 
   <div id="modal" hidden><div class="card" id="modalCard"></div></div>
@@ -1275,6 +1292,11 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   // экономика
   const FAC_MAX = 3;         // уровней завода на территории
   const FAC_DAYS = 45;       // завод строится полтора месяца
+  // военное: казармы (месяц) и военные заводы (два месяца), до 3 уровней
+  const MIL_MAX = 3, BAR_DAYS = 30, MILF_DAYS = 60;
+  // что выпускают военные заводы: цена в очках производства = цена в деньгах
+  const MILQ = { tk: { ico: '▰', name: 'Танки', one: 'танковая бригада', pts: 5 }, art: { ico: '🎯', name: 'Артиллерия', one: 'батарея', pts: 4 },
+    air: { ico: '✈', name: 'Самолёты', one: 'эскадрилья', pts: 8 }, navy: { ico: '⚓', name: 'Корабли', one: 'корабль', pts: 10 } };
   // свои города: основать (стройка) → посёлок → город → мегаполис
   const TOWN_LV = [
     { name: 'Стройка', ico: '🏗️', inc: 0, rec: 0 },
@@ -1796,7 +1818,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
 
   function makeState(playerId) {
     const st = { v: 2, day: 0, turn: 1, player: playerId, nations: {}, terr: {}, log: [], over: null, battles: [], marches: [], occ: {}, gens: [], nextId: 1, towns: [], townV: 0,
-      tech: { done: [], cur: null, left: 0, total: 0, paid: 0 }, evNext: 80, world: { crisis: 0, boom: 0 }, bomb: {}, city: {}, auto: false, pk: [],
+      tech: { done: [], cur: null, left: 0, total: 0, paid: 0 }, evNext: 80, world: { crisis: 0, boom: 0 }, bomb: {}, city: {}, auto: false, pk: [], milQ: 'tk',
       market: Object.fromEntries(RES_IDS.map(r => [r, RES[r].base])), mh: {}, course: { goals: [], prog: {}, pts: {}, nodes: [] } };
     const colors = genColors(playerId);
     NATION_IDS.forEach(nid => {
@@ -2047,11 +2069,120 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     let m = { tk: TANK_COST, air: AIR_COST, navy: SHIP_COST, art: ART_COST }[kind];
     if ((kind === 'tk' || kind === 'air' || kind === 'art') && isP(nid) && hasUnion('army+ind')) m *= 0.8;
     if (kind === 'navy' && isP(nid) && cn('trade_b2')) m *= 0.7;
+    m *= milDisc(nid);   // военные заводы удешевляют технику
     const need = { money: Math.round(m * k) };
     for (const r in UNIT_NEED[kind]) need[r] = UNIT_NEED[kind][r] * k;
     return need;
   }
   const facNeed = id => ({ money: facCost(id), steel: 1 + (S.terr[id].fac || 0) });
+  // ---------- военное: казармы и военные заводы (до 3 уровней в каждой земле) ----------
+  // Казармы каждый месяц сами готовят новобранцев (пока хватает людей) и прибавляют резерв.
+  // Военный завод каждый месяц даёт очки производства — на них сама выходит техника, которую выбрали.
+  // Обычные заводы в той же земле ускоряют военный (+25% за уровень), а каждый уровень военных заводов удешевляет покупку техники на 5%.
+  const popM = id => Math.max(0, T[id].pop) / 1e6;
+  const barRec = id => clamp(Math.round(Math.sqrt(popM(id)) / 3), 1, 5);                 // новобранцев в месяц за уровень казарм
+  const barRsv = id => 2 * barRec(id);                                                     // резерва за уровень
+  const milPts = id => Math.round(Math.max(2, facGain(id) / 2) * (1 + 0.25 * (S.terr[id].fac || 0)));   // очков в месяц за уровень завода
+  const barNeed = id => ({ money: Math.round((12 + 6 * barRec(id)) * (1 + 0.6 * (S.terr[id].bar || 0))), steel: 1 + (S.terr[id].bar || 0) });
+  const milNeed = id => ({ money: Math.round((20 + 3 * facGain(id)) * (1 + 0.6 * (S.terr[id].mil || 0))), steel: 2 + 2 * (S.terr[id].mil || 0) });
+  const milDays = (nid, k) => Math.round((k === 'bar' ? BAR_DAYS : MILF_DAYS) * facDays(nid) / FAC_DAYS);
+  // сколько у страны казарм и военных заводов (уровней) и что они дают в месяц
+  function milStats(nid) {
+    let bar = 0, mil = 0, rec = 0, pts = 0, bld = 0;
+    for (const id of IDS) {
+      const t = S.terr[id];
+      if (t.owner !== nid) continue;
+      if (t.barB || t.milB) bld += (t.barB ? 1 : 0) + (t.milB ? 1 : 0);
+      if (t.bar) { bar += t.bar; rec += t.bar * barRec(id); }
+      if (t.mil) { mil += t.mil; pts += t.mil * milPts(id); }
+    }
+    return { bar, mil, rec, pts, bld };
+  }
+  // склонение: 1 очко, 2 очка, 5 очков
+  const plur = (n, one, few, many) => { const a = Math.abs(Math.round(n)) % 100, b = a % 10; return a > 10 && a < 20 ? many : b === 1 ? one : b >= 2 && b <= 4 ? few : many; };
+  const ochk = n => `${n} ${plur(n, 'очко', 'очка', 'очков')}`;
+  const milDisc = nid => 1 - Math.min(0.25, 0.05 * milStats(nid).mil);
+  // что выпускать: игрок выбирает сам, компьютер — по очереди танки, батареи, самолёты
+  const milKind = nid => (isP(nid) ? (MILQ[S.milQ] ? S.milQ : 'tk') : ['tk', 'art', 'tk', 'air'][S.turn % 4]);
+  // очки производства → техника. Ресурсы — со склада, чего нет — докупается на рынке; без экипажей и денег завод копит очки
+  function milProduce(nid, pts) {
+    const N = S.nations[nid], kind = milKind(nid), q = MILQ[kind];
+    N.mp = (N.mp || 0) + pts;
+    let made = 0, why = '';
+    while (N.mp >= q.pts && made < 40) {
+      if (eqLeft(nid, kind) < 1) { why = 'crew'; break; }
+      const c = costOf(nid, Object.assign({}, UNIT_NEED[kind]));
+      if (!payCost(nid, c)) { why = 'res'; break; }
+      N.mp -= q.pts; N[kind] = (N[kind] || 0) + 1; made++;
+    }
+    N.mp = Math.min(N.mp, q.pts * 3);   // склад готовых деталей не бесконечный
+    return { made, why, kind };
+  }
+  // раз в месяц: казармы готовят новобранцев, военные заводы выпускают технику
+  function milMonth() {
+    const P = S.player, byN = {};
+    for (const id of IDS) { const t = S.terr[id]; if (t.bar || t.mil) (byN[t.owner] || (byN[t.owner] = [])).push(id); }
+    for (const n in byN) {
+      if (!S.nations[n].alive) continue;
+      let left = capLeft(n), rec = 0, pts = 0;
+      for (const id of byN[n]) {
+        const t = S.terr[id];
+        if (t.bar && left > 0) { const k = Math.min(left, t.bar * barRec(id)); t.troops += k; left -= k; rec += k; }
+        if (t.mil) pts += t.mil * milPts(id);
+      }
+      const r = pts ? milProduce(n, pts) : { made: 0, why: '', kind: milKind(n) };
+      if (n !== P) continue;
+      S.milLast = { day: S.day, rec, made: r.made, kind: r.kind, why: r.why, capped: byN[n].some(id => S.terr[id].bar) && left <= 0 };
+      const parts = [];
+      if (rec) parts.push(`казармы: +${rec} 🪖`);
+      if (r.made) parts.push(`заводы: +${r.made} ${MILQ[r.kind].ico}`);
+      if (parts.length) note('info', `⚙ Военная промышленность — ${parts.join(', ')}`);
+      if (r.why && (S.milWarn || -999) + 90 < S.day) {
+        S.milWarn = S.day;
+        note('bad', r.why === 'crew' ? `⚙ Военные заводы стоят: на ${MILQ[r.kind].name.toLowerCase()} не хватает экипажей (людей). Выберите другую технику (клавиша K)`
+          : `⚙ Военным заводам не хватает ${needStr(UNIT_NEED[r.kind])} и денег, чтобы это докупить`, { toast: true });
+      }
+    }
+  }
+  // стройка казарм ('bar') или военного завода ('mil')
+  function buildMil(id, k) {
+    const P = S.player, t = S.terr[id], B = k + 'B';
+    if (t.owner !== P || (t[k] || 0) >= MIL_MAX || t[B]) return false;
+    const c = costOf(P, k === 'bar' ? barNeed(id) : milNeed(id));
+    if (!payCost(P, c)) { toast(`Нужно ${fmt(c.money)} 💰`, 'bad'); return false; }
+    const days = milDays(P, k);
+    t[B] = S.day + days;
+    SFX.play('coin');
+    addLog(`🏗 Стройка: ${k === 'bar' ? 'казармы' : 'военный завод'} — ${T[id].name} (${fmt(c.money)} 💰, готово через ${days} дн.)`, 'info');
+    save();
+    return true;
+  }
+  // каждый день: достраиваются казармы и военные заводы
+  function milBuildTick() {
+    const P = S.player;
+    for (const id of IDS) {
+      const t = S.terr[id];
+      if (t.barB && t.barB <= S.day) {
+        t.barB = 0; t.bar = Math.min(MIL_MAX, (t.bar || 0) + 1);
+        if (t.owner === P) note('good', `🪖 Казармы построены: ${T[id].name} (ур. ${t.bar}) — +${t.bar * barRec(id)} новобранцев в месяц`, { toast: true, id, sfx: 'build' });
+      }
+      if (t.milB && t.milB <= S.day) {
+        t.milB = 0; t.mil = Math.min(MIL_MAX, (t.mil || 0) + 1);
+        if (t.owner === P) note('good', `⚙ Военный завод построен: ${T[id].name} (ур. ${t.mil}) — +${ochk(t.mil * milPts(id))} производства в месяц`, { toast: true, id, sfx: 'build' });
+      }
+    }
+  }
+  // компьютер строит казармы и военные заводы на лишние деньги (в войну — чаще), сначала в самых населённых землях
+  function aiMil(nid, mine) {
+    const N = S.nations[nid];
+    if (N.money < 40 || Math.random() > (warsOf(nid).length ? 0.3 : 0.1)) return;
+    const k = Math.random() < 0.5 ? 'bar' : 'mil';
+    const id = mine.filter(x => (S.terr[x][k] || 0) < MIL_MAX && !S.terr[x][k + 'B']).sort((a, b) => T[b].pop - T[a].pop)[0];
+    if (!id) return;
+    const c = costOf(nid, k === 'bar' ? barNeed(id) : milNeed(id));
+    if (c.money > N.money * 0.4 || !payCost(nid, c)) return;
+    S.terr[id][k + 'B'] = S.day + milDays(nid, k);
+  }
   const fuelMul = nid => (isP(nid) ? (cn('sci_b3') ? 0.5 : 1) * (hasUnion('army+sci') ? 0.75 : 1) : 1);
   // за месяц: добыча, потом сталеварни переплавляют железо с углём в сталь
   function resMonth(nid) {
@@ -2209,7 +2340,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       if (S.terr[id].owner !== nid) continue;
       const own = T[id].nation === nid, k = own ? 1 : 0.5, w = Math.pow(Math.max(0, T[id].pop) / 1e6, 0.62);
       cap += k * 5.5 * w;
-      rsv += k * 2.2 * w;
+      rsv += k * 2.2 * w + (S.terr[id].bar || 0) * barRsv(id);   // казармы готовят резервистов
       if (own) base += T[id].base;
     }
     return { cap: Math.round(Math.max(12 + cap, base * 1.4)), rsv: Math.round(4 + rsv) };
@@ -2774,6 +2905,9 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     S.terr[dst].dig = 0;   // окопы на новом месте копают заново
     if (S.terr[dst].fac > 0) S.terr[dst].fac--;   // один уровень заводов разрушен в боях
     S.terr[dst].bld = 0;                            // стройка брошена
+    if (S.terr[dst].bar > 0) S.terr[dst].bar--;     // казармы и военные заводы — тоже −1 уровень, стройки брошены
+    if (S.terr[dst].mil > 0) S.terr[dst].mil--;
+    S.terr[dst].barB = 0; S.terr[dst].milB = 0;
     // города: стройка сгорает, выросшие теряют уровень в боях
     if (S.towns && S.towns.some(u => u.t === dst)) {
       S.towns = S.towns.filter(u => u.t !== dst || u.lv > 0);
@@ -3129,6 +3263,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     }
 
     aiCities(nid, mine, borders);
+    aiMil(nid, mine);
     const warm = Math.min(1, 0.2 + S.turn * 0.08);
     N.wars = warsOf(nid);
 
@@ -3281,6 +3416,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     // ресурсы и рынок
     for (const n of NATION_IDS) if (S.nations[n].alive) resMonth(n);
     marketMonth();
+    milMonth();
     // курс страны: ополчение, мягкая сила, торговые партнёры
     if (cn('army_b3')) {
       let k = 0;
@@ -3334,6 +3470,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     mobilize();
     pocketTick();
     autoFront();
+    milBuildTick();
     // окопы: кто не под ударом — день за днём укрепляется (с сапёрами — вдвое быстрее)
     const hit = new Set(S.battles.map(b => b.dst));
     const sap = (cn('army_b2') ? 2 : 1) * (stance() === 'def' ? 2 : 1);
@@ -4898,15 +5035,22 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     if (mm === 'res' || (mm === 'pol' && z >= 1.9)) {
       for (const id of IDS) {
         const t = S.terr[id];
-        if (!t.fac && !t.bld) continue;
+        if (!t.fac && !t.bld && !t.bar && !t.barB && !t.mil && !t.milB) continue;
         if (mm === 'pol' && t.owner !== P) continue;
         const pt = CITIES.find(x => x.cap && x.t === id);
         const wx = pt ? pt.x : T[id].lx, wy = pt ? pt.y : T[id].ly;
-        const x = wx * k + ox + (pt ? -16 : 0), y = wy * k + oy + (pt ? 14 : 22);
+        let x = wx * k + ox + (pt ? -16 : 0);
+        const y = wy * k + oy + (pt ? 14 : 22);
         if (off(x, y)) continue;
-        const sp = t.bld && !t.fac ? iconSprite('bld', '🏗️', '#3b3527', '#f5c542') : iconSprite('f' + t.fac + (t.bld ? 'b' : ''), '🏭', '#2c3340', t.bld ? '#f5c542' : 'rgba(255, 255, 255, 0.85)', String(t.fac));
-        c.drawImage(sp, x - 12, y - 12, 24, 24);
-        boxes.push([x - 10, y - 10, x + 12, y + 12]);
+        // завод, казармы, военный завод — в ряд; стройка — золотая обводка, без уровня — значок стройки
+        const put = sp => { c.drawImage(sp, x - 12, y - 12, 24, 24); boxes.push([x - 10, y - 10, x + 12, y + 12]); x += 22; };
+        const one = (lv, bld, key, ico, bg) => {
+          if (!lv && !bld) return;
+          put(bld && !lv ? iconSprite('bld', '🏗️', '#3b3527', '#f5c542') : iconSprite(key + lv + (bld ? 'b' : ''), ico, bg, bld ? '#f5c542' : 'rgba(255, 255, 255, 0.85)', String(lv)));
+        };
+        one(t.fac || 0, t.bld, 'f', '🏭', '#2c3340');
+        one(t.bar || 0, t.barB, 'k', '🪖', '#2d3a2c');
+        one(t.mil || 0, t.milB, 'm', '⚙️', '#3a2c2c');
       }
     }
   }
@@ -6653,10 +6797,10 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   const NAV = {
     eco: [['eco', '📊', 'Обзор и заводы', 'E'], ['town', '🏙️', 'Основать город', 'B'], ['market', '📦', 'Ресурсы и рынок', 'R'], ['tech', '🔬', 'Технологии', 'T'], ['course', '🧭', 'Курс страны', 'C']],
     dip: [['nations', '🌍', 'Все страны', 'N'], ['rank', '🏆', 'Мировой рейтинг', 'P'], ['annex', '🏛', 'Присоединить земли', 'J']],
-    army: [['army', '🎖', 'Войска и техника', 'Q'], ['draw', '⚔', 'Атака: закрасить', 'F'], ['border', '🛡', 'Войска на рубеж', 'G'], ['landing', '⚓', 'Высадка с моря', ''], ['stance', '🏰', 'Стойка армии', ''], ['fronts', '🎯', 'К моим боям', '']],
+    army: [['army', '🎖', 'Войска и техника', 'Q'], ['mil', '⚙', 'Военная промышленность', 'K'], ['draw', '⚔', 'Атака: закрасить', 'F'], ['border', '🛡', 'Войска на рубеж', 'G'], ['landing', '⚓', 'Высадка с моря', ''], ['stance', '🏰', 'Стойка армии', ''], ['fronts', '🎯', 'К моим боям', '']],
   };
   const NAV_ACT = { eco: () => showEconomy(), market: () => showMarket(), tech: () => showTech(), course: () => showCourse(), nations: () => showNations(), rank: () => showRank(),
-    army: () => showArmy(), draw: () => setDraw(true), fronts: () => goFront(), town: () => setFound(true), annex: () => setAnnex(true), border: () => orderBorder(), landing: () => orderLanding(), stance: () => showArmy() };
+    army: () => showArmy(), mil: () => showMil(), draw: () => setDraw(true), fronts: () => goFront(), town: () => setFound(true), annex: () => setAnnex(true), border: () => orderBorder(), landing: () => orderLanding(), stance: () => showArmy() };
   function goFront() {
     const P = S.player;
     const b = S.battles.find(x => x.a === P) || S.battles.find(x => owner(x.dst) === P || (S.occ[x.dst] && S.occ[x.dst].o === P));
@@ -6891,6 +7035,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     { id: 'hire', ico: '🪖', short: 'Наём войск', text: 'Найми войска: кликни по своей стране → «Нанять»', pay: 10, ok: () => S.q.hired },
     { id: 'tech', ico: '🔬', short: 'Наука', text: 'Начни изучать технологию (клавиша T)', pay: 10, ok: () => !!S.tech.cur || S.tech.done.length > 0 },
     { id: 'fac', ico: '🏭', short: 'Первый завод', text: 'Построй завод: своя страна → вкладка «Хозяйство»', pay: 15, ok: () => terrOf(S.player).some(id => S.terr[id].bld || S.terr[id].fac) },
+    { id: 'bar', ico: '🪖', short: 'Казармы', text: 'Построй казармы: своя страна → вкладка «Военное»', pay: 15, ok: () => terrOf(S.player).some(id => S.terr[id].bar || S.terr[id].barB) },
     { id: 'town', ico: '🏙️', short: 'Свой город', text: 'Основай свой город (клавиша B)', pay: 15, ok: () => townsOf(S.player).length > 0 },
     { id: 'course', ico: '🧭', short: 'Курс страны', text: 'Выбери курс страны (клавиша C)', pay: 10, ok: () => S.course.goals.length > 0 },
     { id: 'land', ico: '⚔', short: 'Первая добыча', text: 'Захвати кусок чужой земли: война → «✏️ Закрасить» → «⚔ Штурм»', pay: 30,
@@ -6922,6 +7067,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     const openHome = tab => { ui.ptab = tab; if (!home) return; if (ui.sel !== home) selectTerr(home); else renderPanel(true); focusOn(home); };
     if (id === 'hire') openHome('army');
     else if (id === 'fac') openHome('eco');
+    else if (id === 'bar') openHome('mil');
     else if (id === 'tech') showTech();
     else if (id === 'town') setFound(true);
     else if (id === 'course') showCourse();
@@ -6982,6 +7128,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
         : questOpen('tech') ? '' : R.done.length < TECHS.length ? '<div class="warn">🔬 Наука простаивает <button class="btn small" data-open="tech">Выбрать</button></div>' : '<div>🔬 Все технологии изучены</div>'}
         ${builds ? `<div>🏗 Строится заводов: <b>${builds}</b></div>` : questOpen('fac') ? '' : '<div class="warn">🏭 Заводы не строятся <button class="btn small" data-open="eco">Построить</button></div>'}
         ${townsOf(P).some(u => u.bld) ? `<div>🏗️ Строятся города: <b>${townsOf(P).filter(u => u.bld).length}</b></div>` : ''}
+        ${(() => { const st = milStats(P), L = S.milLast; return (st.bld ? `<div>🏗 Строится военного: <b>${st.bld}</b></div>` : '')
+          + (L && L.why && S.day - L.day < 40 ? `<div class="warn">⚙ Военные заводы стоят: ${L.why === 'crew' ? 'нет экипажей' : 'нет ресурсов'} <button class="btn small" data-open="mil">Открыть</button></div>` : ''); })()}
         ${S.course.goals.length ? (Object.keys(COURSES).some(k => cFree(k) > 0) ? '<div class="warn">🧭 Есть очки курса <button class="btn small" data-open="course">Вложить</button></div>' : '')
           : questOpen('course') ? '' : '<div class="warn">🧭 Курс страны не выбран <button class="btn small" data-open="course">Выбрать</button></div>'}
         ${S.nations[P].dry ? '<div class="warn">🛢 Нет нефти для техники <button class="btn small" data-open="market">Купить</button></div>' : ''}`;
@@ -7017,11 +7165,15 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     const money = S.nations[S.player].money;
     // вкладки: армия / хозяйство (точка — там есть что построить)
     const canBuild = (!t.bld && (t.fac || 0) < FAC_MAX && money >= costOf(S.player, facNeed(id)).money) || money >= costOf(S.player, townNeed(S.player, 0)).money;
-    const tab = ui.ptab === 'eco' ? 'eco' : 'army';
-    h += `<div class="ptabs"><button data-ptab="army" class="${tab === 'army' ? 'on' : ''}">🪖 Армия</button><button data-ptab="eco" class="${tab === 'eco' ? 'on' : ''}">🏭 Хозяйство${canBuild && tab !== 'eco' ? '<i class="pdot"></i>' : ''}</button></div>`;
+    const canMil = ['bar', 'mil'].some(k => !t[k + 'B'] && (t[k] || 0) < MIL_MAX && money >= costOf(S.player, k === 'bar' ? barNeed(id) : milNeed(id)).money);
+    const tab = ui.ptab === 'eco' || ui.ptab === 'mil' ? ui.ptab : 'army';
+    h += `<div class="ptabs"><button data-ptab="army" class="${tab === 'army' ? 'on' : ''}">🪖 Армия</button><button data-ptab="eco" class="${tab === 'eco' ? 'on' : ''}">🏭 Хозяйство${canBuild && tab !== 'eco' ? '<i class="pdot"></i>' : ''}</button>`
+      + `<button data-ptab="mil" class="${tab === 'mil' ? 'on' : ''}">⚙ Военное${canMil && tab !== 'mil' ? '<i class="pdot"></i>' : ''}</button></div>`;
     if (tab === 'eco') {
       h += facBox(id);
       h += townBox(id);
+    } else if (tab === 'mil') {
+      h += milBox(id);
     } else {
       h += genDefBox(id);
       const mp = manpower(S.player), left = Math.max(0, mp.cap - troopsOf(S.player));
@@ -7092,8 +7244,9 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     if (d.cb > 0) info.push(`✅ Есть повод для войны (ещё ${d.cb} мес.)`);
     if (S.nations[o].shock > 0) info.push(`🏛 Столица захвачена — доход вдвое меньше (ещё ${S.nations[o].shock} мес.)`);
     info.push(`▰ Танков: ${S.nations[o].tk} · ✈ самолётов: ${S.nations[o].air} · ⚓ кораблей: ${S.nations[o].navy}`);
-    const tl = S.nations[o].tl || 0, facN = terrOf(o).reduce((s0, x) => s0 + (S.terr[x].fac || 0), 0);
+    const tl = S.nations[o].tl || 0, facN = terrOf(o).reduce((s0, x) => s0 + (S.terr[x].fac || 0), 0), ms = milStats(o);
     info.push(`🔬 Наука: ур. ${tl}${tl ? ` (+${tl * 5}% в бою)` : ''} · 🏭 заводов: ${facN}`);
+    if (ms.bar || ms.mil) info.push(`⚙ Военное: казармы ${ms.bar} ур. (+${ms.rec} 🪖/мес) · военные заводы ${ms.mil} ур.`);
     info.push(`⛏ Окопы здесь: +${digPct(t.dig, o)}% к обороне`);
     info.push(`📦 Залежи: ${depStr(id)}`);
     info.push(theirWars.length ? `🔥 Воюет с: ${theirWars.slice(0, 5).map(x => esc(nName(x))).join(', ')}${theirWars.length > 5 ? ` и ещё ${theirWars.length - 5}` : ''}` : '🕊 Ни с кем больше не воюет');
@@ -7246,8 +7399,11 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     panel.querySelectorAll('[data-axopen]').forEach(b => { b.onclick = () => setAnnex(true); });
     panel.querySelectorAll('[data-form]').forEach(b => { b.onclick = () => proclaim(b.dataset.form); });
     panel.querySelectorAll('[data-army]').forEach(b => { b.onclick = showArmy; });
+    panel.querySelectorAll('[data-mil]').forEach(b => { b.onclick = () => { if (buildMil(b.dataset.mid, b.dataset.mil)) render(); }; });
+    panel.querySelectorAll('[data-milq]').forEach(b => { b.onclick = () => { setMilQ(b.dataset.milq); render(); }; });
+    panel.querySelectorAll('[data-milall]').forEach(b => { b.onclick = showMil; });
     panel.querySelectorAll('[data-close]').forEach(b => { b.onclick = clearSel; });
-    panel.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => ({ tech: showTech, eco: showEconomy, course: showCourse, market: showMarket, town: () => setFound(true) }[b.dataset.open] || showEconomy)(); });
+    panel.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => ({ tech: showTech, eco: showEconomy, course: showCourse, market: showMarket, town: () => setFound(true), mil: showMil }[b.dataset.open] || showEconomy)(); });
     panel.querySelectorAll('[data-ptab]').forEach(b => { b.onclick = () => { ui.ptab = b.dataset.ptab; renderPanel(true); }; });
     panel.querySelectorAll('[data-qgo]').forEach(b => { b.onclick = () => questGo(b.dataset.qgo); });
     panel.querySelectorAll('[data-fortify]').forEach(b => { b.onclick = () => fortify(b.dataset.fortify); });
@@ -7443,13 +7599,14 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     <li>🏛 <b>Присоединение кистью</b> (клавиша J или «Дипломатия» внизу): закрась занятые земли — внизу видны цена, население, недовольство и риск бунтов. Собери все земли, например Корею, — провозгласи новое государство.</li>
     <li>🕊️ <b>Сложность</b> выбирается перед игрой и меняется в ⚙ Настройках: на лёгкой — год мира на старте, соседи нападают реже, оборона сильнее.</li>
     <li>🗺 <b>Нижняя панель:</b> разделы Карта, Экономика, Дипломатия, Армия. В «Карте» — режимы: союзы и войны, доход, ресурсы, рельеф (клавиша M).</li>
+    <li>⚙ <b>Военное</b> (вкладка у своей страны или клавиша K): 🪖 <b>казармы</b> каждый месяц бесплатно готовят новобранцев (пока хватает людей) и прибавляют резерв, ⚙ <b>военные заводы</b> сами выпускают выбранную технику — танки, батареи, самолёты или корабли — и делают её покупку дешевле (−5% за уровень). Обычные заводы в той же земле ускоряют военный.</li>
     <li>🤖 <b>Автофронт</b> (кнопка рядом с «Закрасить для штурма»): фронт сам двигается там, где наших больше — каждые 3 дня откусывает полосу земли. Крупные и укреплённые города обходит — их берут «Штурмом».</li>
     <li>⭕ <b>Котлы:</b> вражеская земля, отрезанная от своих, — котёл. Окружённые без снабжения тают и через несколько дней сдаются (город держится дольше), но могут прорваться. Наших в котле выручает только штурм, который снова соединит их со своими.</li>
     <li>🏙 <b>Города:</b> на карте тысячи городов и посёлков — точка цвета того, кто их держит. Кликни по своему — подними ВВП (доход) и оборону. Укреплённый город фронт огибает, бои в нём тяжелее. Кликни по вражескому во время войны — «Закрасить город для штурма».</li>
     <li>👥 <b>Люди и мобилизация:</b> армия не может быть больше, чем позволяет население (предел — в Штабе), техника тоже нужна с экипажами. На страну напали — она призывает резерв, а у больших стран он огромный. Чем глубже наступаешь в большую страну, тем больше войск теряется в пути, а чтобы удержать захваченную страну, нужен гарнизон.</li>
     <li>✈ <b>Бомбардировка</b> (кнопка рядом со «Штурмом» или клавиша V): закрась цель — свободные самолёты пролетят над ней и сбросят бомбы. Потом ${BOMB_DAYS} дней штурм этих земель на 20% сильнее, а бомбы выбивают немного защитников. Стоит денег и топлива, зенитки иногда сбивают самолёт.</li>
     <li>👊 <b>Удар:</b> над своим боем появляется кнопка — жми, и атака (или оборона) станет сильнее, до 6 раз за бой.</li>
-    <li>⌨ <b>Клавиши:</b> WASD или стрелки — двигать карту (с Shift — быстрее), пробел — пауза, 1–4 — скорость, M — режим карты, E — экономика, R — ресурсы, T — технологии, C — курс, N — страны, P — рейтинг, Q — армия, F — закрасить, V — бомбардировка, G — войска на рубеж, J — присоединить земли, B — основать город, H — к своей стране, L — ночная/дневная карта, Esc — закрыть.</li></ol>
+    <li>⌨ <b>Клавиши:</b> WASD или стрелки — двигать карту (с Shift — быстрее), пробел — пауза, 1–4 — скорость, M — режим карты, E — экономика, R — ресурсы, T — технологии, C — курс, N — страны, P — рейтинг, Q — армия, K — военная промышленность, F — закрасить, V — бомбардировка, G — войска на рубеж, J — присоединить земли, B — основать город, H — к своей стране, L — ночная/дневная карта, Esc — закрыть.</li></ol>
     <p class="hint">Цель: <b>весь мир твоего цвета</b>. Кнопка 🪖 справа внизу показывает число войск на карте, 🔊 — звук. Игра сохраняется сама.</p>
     <div class="btns"><button class="btn primary" id="mOk">В бой!</button></div>`;
 
@@ -7472,6 +7629,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       ${row('air', '✈', 'Эскадрильи', AIR_COST, N.air, freeAir(P), 'Каждый день боя бомбят защитников. Иногда их сбивают зенитки.')}
       ${row('art', '🎯', 'Артиллерия', ART_COST, N.art || 0, Math.max(0, freeArt(P)), `В атаке батарея = ${ART_POW} дивизии и почти не гибнет. Свободные батареи усиливают оборону: +1% за каждую (до +25%, сейчас +${Math.round((artDef(P) - 1) * 100)}%).`)}
       ${row('navy', '⚓', 'Корабли', SHIP_COST, N.navy, null, `Без флота нельзя наступать и перебрасывать войска через море. Корабль везёт ${shipCap(P)} дивизий.`)}
+      ${(() => { const st = milStats(P); return `<div class="mil-sum"><span>⚙ <b>Военная промышленность:</b> казармы ${st.bar} ур. (+${st.rec} 🪖/мес) · военные заводы ${st.mil} ур. (+${ochk(st.pts)}/мес → ${MILQ[milKind(P)].name.toLowerCase()})${st.mil ? ` · техника дешевле на ${Math.round((1 - milDisc(P)) * 100)}%` : ''}</span><button class="btn small" id="mMil">Открыть (K)</button></div>`; })()}
       <h3 class="arm-h">Приказы армии</h3>
       <div class="ord-grid">
         <button class="dbtn" data-ord="border"><b>🛡 На рубеж</b><small>Войска из тыла идут к границе с врагом</small></button>
@@ -7483,7 +7641,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       <h3 class="arm-h">Генералы (${(S.gens || []).length}/${GEN_MAX})</h3>${gens}
       <div class="gen-hire">${Object.entries(GEN_KINDS).map(([k, v]) => `<button class="dbtn" data-hire="${k}" ${canHire ? '' : 'disabled'}><b>${v.ico} ${v.name}</b><small>${v.desc} · ${genCost()} 💰</small></button>`).join('')}</div>
       <p class="hint">Генерал атаки или натиска ведёт штурм (выбирается внизу). Генерала обороны назначают на свою территорию или занятый сектор. С победами генералы растут до ★★★.</p>
-      <div class="btns"><button class="btn primary" id="mOk">Готово</button></div>`, { '#mOk': () => { closeModal(); render(); } }, { wide: true });
+      <div class="btns"><button class="btn primary" id="mOk">Готово</button></div>`, { '#mOk': () => { closeModal(); render(); }, '#mMil': showMil }, { wide: true });
     modalCard.querySelectorAll('[data-buy]').forEach(b => {
       b.onclick = () => {
         const key = b.dataset.buy, k = +b.dataset.n;
@@ -7695,6 +7853,76 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     else body = `<div class="btns"><button class="btn" data-fac="${id}" ${money >= cost ? '' : 'disabled'}>🏭 Построить завод · ${cost} 💰 · 🔩${1 + lv}</button></div>
       <p class="hint">+${facGain(id)} 💰 в месяц навсегда · строится ${facDays(S.player)} дн.</p>`;
     return `<div class="box"><h3>🏭 Заводы <span class="fac-lv">${facLv(lv)}</span></h3>${body}${t.bonus ? `<p class="hint">🛢 Нефть и находки: +${t.bonus} 💰/мес</p>` : ''}</div>`;
+  }
+
+  // ---------- военное: вкладка у своей земли и окно «Военная промышленность» (K) ----------
+  const milLv = lv => '▮'.repeat(lv) + '▯'.repeat(MIL_MAX - lv);
+  const milNeedOf = (id, k) => (k === 'bar' ? barNeed(id) : milNeed(id));
+  function milBox(id) {
+    const P = S.player, t = S.terr[id], money = S.nations[P].money;
+    const one = (k, ico, name, now, next) => {
+      const lv = t[k] || 0, B = t[k + 'B'], need = milNeedOf(id, k), c = costOf(P, need);
+      let body;
+      if (B) body = `<p class="hint">Идёт стройка: ещё <b>${Math.max(1, B - S.day)}</b> дн. → ${next}</p>`;
+      else if (lv >= MIL_MAX) body = '<p class="hint">Все уровни построены.</p>';
+      else body = `<div class="btns"><button class="btn" data-mil="${k}" data-mid="${id}" title="Нужно: ${need.money}💰 ${needStr(need)}" ${money >= c.money ? '' : 'disabled'}>${ico} ${lv ? 'Расширить' : 'Построить'} · ${fmt(c.money)} 💰 · 🔩${need.steel}</button></div>
+        <p class="hint">${next} · строится ${milDays(P, k)} дн.</p>`;
+      return `<div class="box"><h3>${ico} ${name} <span class="fac-lv">${milLv(lv)}</span></h3>${lv ? `<p class="hint">Сейчас: ${now(lv)}</p>` : ''}${body}</div>`;
+    };
+    return one('bar', '🪖', 'Казармы', lv => `+${lv * barRec(id)} 🪖 в месяц бесплатно, резерв +${lv * barRsv(id)}`, `+${barRec(id)} 🪖 в месяц бесплатно, резерв +${barRsv(id)}`)
+      + one('mil', '⚙', 'Военный завод', lv => `+${ochk(lv * milPts(id))} производства в месяц`, `+${ochk(milPts(id))} производства в месяц, техника дешевле на 5%`)
+      + milProdBox(false);
+  }
+  // что выпускают военные заводы: выбор, полоска до следующей машины, итог прошлого месяца
+  function milProdBox(full) {
+    const P = S.player, N = S.nations[P], st = milStats(P), kind = milKind(P), q = MILQ[kind], mp = N.mp || 0;
+    const pick = Object.entries(MILQ).map(([k, v]) => `<button class="btn small ${k === kind ? 'on' : ''}" data-milq="${k}" title="${v.one}: ${ochk(v.pts)} + ${needStr(UNIT_NEED[k])}">${v.ico} ${v.name}</button>`).join('');
+    let info;
+    if (!st.mil) info = 'Постройте военный завод — он сам будет выпускать выбранную технику.';
+    else { const per = st.pts / q.pts; info = `+${ochk(st.pts)} в месяц → ${per >= 1 ? `≈${fmt1(per)} шт. в месяц` : `1 шт. в ${fmt1(1 / per)} мес.`}`; }
+    const L = S.milLast;
+    let last = '';
+    if (L && S.day - L.day < 40) {
+      const got = [L.rec ? `+${L.rec} 🪖` : '', L.made ? `+${L.made} ${MILQ[L.kind].ico}` : ''].filter(Boolean).join(', ') || 'ничего';
+      last = `Прошлый месяц: ${got}${L.why === 'crew' ? ' — <b>не хватило экипажей</b>, выберите другую технику' : L.why === 'res' ? ' — <b>не хватило ресурсов и денег</b>' : ''}${L.capped ? ' · казармы упёрлись в предел армии (людей)' : ''}`;
+    }
+    return `<div class="box"><h3>⚙ Военные заводы выпускают</h3><div class="milq">${pick}</div>
+      <div class="milbar"><i style="width:${Math.round(100 * Math.min(1, mp / q.pts))}%"></i></div>
+      <p class="hint">${q.ico} ${q.one}: <b>${fmt1(Math.min(mp, q.pts))}</b> из ${q.pts} очков · ${info}${st.mil ? ` · покупать технику дешевле на ${Math.round((1 - milDisc(P)) * 100)}%` : ''}. Ресурсы (${needStr(UNIT_NEED[kind])}) — со склада.</p>
+      ${last ? `<p class="hint">${last}</p>` : ''}${full ? '' : '<div class="btns"><button class="btn small" data-milall="1">⚙ Вся военная промышленность (K)</button></div>'}</div>`;
+  }
+  function showMil() {
+    if (!S || mode !== 'play' || S.over) return;
+    const P = S.player, N = S.nations[P], st = milStats(P), mp = manpower(P);
+    const mine = terrOf(P).sort((a, b) => T[b].pop - T[a].pop);
+    const cell = (id, k) => {
+      const t = S.terr[id], lv = t[k] || 0, need = milNeedOf(id, k), c = costOf(P, need);
+      const act = t[k + 'B'] ? `<span class="hint" title="Идёт стройка">🏗 ${Math.max(1, t[k + 'B'] - S.day)} дн.</span>` : lv >= MIL_MAX ? '<span class="hint">максимум</span>'
+        : `<button class="btn small" data-mmil="${k}" data-mid="${id}" title="Нужно: ${need.money}💰 ${needStr(need)}" ${N.money >= c.money ? '' : 'disabled'}>${fmt(c.money)} 💰</button>`;
+      return `<span class="mil-c"><span class="fac-lv">${milLv(lv)}</span>${act}</span>`;
+    };
+    const rows = mine.slice(0, 80).map(id => `<div class="mil-row">${flagImg(id, 's')}<span class="nm">${esc(T[id].name)}</span>${cell(id, 'bar')}${cell(id, 'mil')}</div>`).join('');
+    const line = (label, v) => `<span>${label}</span><b>${v}</b>`;
+    showModal(`<h2>⚙ Военная промышленность</h2><p class="hint">Казна: <b>${fmt(N.money)}</b> 💰 · армия <b>${fmt(troopsOf(P))}</b> из ${fmt(mp.cap)} · резерв ${fmt(rsvOf(P))}</p>
+      <div class="eco-sum">${line('🪖 Казармы', `${st.bar} ур. · +${st.rec} 🪖 в месяц`)}${line('⚙ Военные заводы', `${st.mil} ур. · +${ochk(st.pts)} в месяц`)}${line('💸 Техника дешевле', `на ${Math.round((1 - milDisc(P)) * 100)}%`)}${st.bld ? line('🏗 Строится', st.bld) : ''}</div>
+      ${milProdBox(true)}
+      <h3 class="arm-h">Постройки по землям</h3>
+      <p class="hint">🪖 <b>Казармы</b> каждый месяц бесплатно готовят новобранцев (пока армия не упёрлась в предел людей) и прибавляют резерв. ⚙ <b>Военный завод</b> даёт очки — на них сама выходит техника; обычные заводы в той же земле ускоряют его на 25% за уровень. До ${MIL_MAX} уровней; захватят землю — потеряется один.</p>
+      <div class="mil-head"><span></span><span>🪖 Казармы</span><span>⚙ Военный завод</span></div>
+      <div class="fac-list">${rows}</div>${mine.length > 80 ? `<p class="hint">и ещё ${mine.length - 80} территорий</p>` : ''}
+      <div class="btns"><button class="btn" id="mArmy">🎖 Армия (Q)</button><button class="btn primary" id="mOk">Готово</button></div>`, { '#mOk': () => { closeModal(); render(); }, '#mArmy': showArmy }, { wide: true });
+    const keep = () => { const l = modalCard.querySelector('.fac-list'); return l ? l.scrollTop : 0; };
+    modalCard.querySelectorAll('[data-mmil]').forEach(b => {
+      b.onclick = () => { const top = keep(); if (buildMil(b.dataset.mid, b.dataset.mmil)) { showMil(); const l = modalCard.querySelector('.fac-list'); if (l) l.scrollTop = top; } };
+    });
+    modalCard.querySelectorAll('[data-milq]').forEach(b => { b.onclick = () => { setMilQ(b.dataset.milq); showMil(); }; });
+  }
+  function setMilQ(k) {
+    if (!MILQ[k]) return;
+    S.milQ = k;
+    SFX.play('click');
+    toast(`⚙ Военные заводы теперь выпускают: ${MILQ[k].name.toLowerCase()}`);
+    save();
   }
 
   function showEconomy() {
@@ -8259,7 +8487,8 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
   $('#search').addEventListener('input', renderNationList);
   $('#lbNew').onclick = () => toStart();
   $('#lbRules').onclick = () => showModal(RULES.replace('В бой!', 'Понятно'), { '#mOk': closeModal });
-  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.5</h2><ul class="news-list">
+  $('#lbNews').onclick = () => showModal(`<h2>✨ Что нового в 0.9.6</h2><ul class="news-list">
+      <li><b>⚙ Военная промышленность:</b> у своей страны новая вкладка «Военное» (и клавиша K). 🪖 Казармы каждый месяц бесплатно дают новобранцев и прибавляют резерв. ⚙ Военные заводы сами выпускают технику, которую ты выбрал, — танки, батареи, самолёты или корабли — и делают покупку техники дешевле. Компьютер тоже их строит.</li>
       <li><b>🤖 Автофронт:</b> включи — и фронт сам будет двигаться там, где наших больше, без штурма. Крупные города он обходит: их бери «Штурмом».</li>
       <li><b>⭕ Котлы:</b> окружай города и группировки. Отрезанные без снабжения тают и сдаются, но могут прорваться. Попали в котёл свои — прорывайся штурмом.</li>
       <li><b>🏙 Тысячи городов:</b> на карте больше 7000 городов и посёлков (в Украине — около 50, в России — сотни). Точка показывает, кто держит город. Кликни по своему — подними ВВП и оборону, по вражескому — закрась его для штурма. Укреплённые города фронт огибает, а компьютер тоже их развивает.</li>
@@ -8441,6 +8670,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
       else if (e.code === 'KeyE') showEconomy();
       else if (e.code === 'KeyT') showTech();
       else if (e.code === 'KeyQ') showArmy();
+      else if (e.code === 'KeyK') showMil();
       else if (e.code === 'KeyF') setDraw(!ui.draw);
       else if (e.code === 'KeyV') bombGo();
       else if (e.code === 'KeyH') goHome();
@@ -8474,7 +8704,7 @@ window.WD_TOWNS = [[1730.4,284.4,35676,"Токио"],[621.2,251.9,19040,"Нью-
     showEconomy, showTech, startTech, buildFactory, monthEvents, EVENTS, TECHS, tInc, facCost, techCost, atkMul, SFX, offerQueue, showOffers,
     showMarket, showCourse, prodOf, resNet, costOf, unitNeed, COURSES, tradeRes, buyFrom, buildMills,
     showNations, showRank, rankData, setMapMode, renderNav, goFront, labels, LBL,
-    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _a: { autoFront, autoBand, findPockets, pocketTick, toggleAuto }, _c: { SETS, SET_AT, SETS_OF, cityAt, selectCity, cityUp, cityStrike, cityInc, setHolder, setDef, get hits() { return TOWN_HITS; } }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
+    _t: { dayTick, declareWar, setSpeed, flushEvents, renderTick, doRecruit, doMove, strikeGo, playerPeace, showMenu, closeModal, foreignPanel, ownPanel, renderPanel, toLobby, toStart, showSettings }, _r: { renderOcc, renderMap, renderTick, render, syncLabels, placeLabels }, _a: { autoFront, autoBand, findPockets, pocketTick, toggleAuto }, _m: { milStats, buildMil, milMonth, milProduce, showMil, milBuildTick, barRec, milPts, barNeed, milNeed, setMilQ, aiMil, milDisc, regionTaken, manpower, unitNeed, ownPanel }, _c: { SETS, SET_AT, SETS_OF, cityAt, selectCity, cityUp, cityStrike, cityInc, setHolder, setDef, get hits() { return TOWN_HITS; } }, _v: { fit, focusOn, applyView, setMapStyle, drawLights, syncWarFronts, renderOcc, get occRuns() { return OCC_RUNS; }, get wfRuns() { return WF_RUNS; }, get marks() { return MK.size; }, get vis() { return VIS; }, get view() { return view; }, get fitK() { return fitK; }, get LT() { return LT; } } };
 
   buildMap();
   toLobby();
